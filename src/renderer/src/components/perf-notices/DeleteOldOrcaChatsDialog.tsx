@@ -36,7 +36,9 @@ function openCleanupSetting(): void {
   openSettingsPage()
 }
 
-export async function requestOldOrcaChatDeletion(previewId: string): Promise<OldOrcaChatsDeletion> {
+export async function requestOldOrcaChatDeletion(
+  previewId: string
+): Promise<OldOrcaChatsDeletion | { status: 'reply-unknown' }> {
   const timeoutMs = DELETE_OLD_ORCA_CHATS_REPLY_MS
   const result = await withTimeout(
     callRuntimeRpc<OldOrcaChatsDeletion>(
@@ -52,13 +54,18 @@ export async function requestOldOrcaChatDeletion(previewId: string): Promise<Old
     result ?? {
       status: useAppStore.getState().settings?.deleteOrcaChatsWithWorkspace
         ? 'still-deleting'
-        : 'failed'
+        : 'reply-unknown'
     }
   )
 }
 
 async function deleteOldChats(previewId: string): Promise<void> {
-  const options = { id: perfNoticeToastId('orca-chat-history'), duration: Infinity }
+  const options = {
+    id: perfNoticeToastId('orca-chat-history'),
+    duration: Infinity,
+    closeButton: true,
+    dismissible: true
+  }
   toast.loading(translate('perfNotices.orcaChatHistory.deleting', 'Deleting old chats…'), {
     ...options,
     description: undefined,
@@ -70,27 +77,31 @@ async function deleteOldChats(previewId: string): Promise<void> {
   const result = await requestOldOrcaChatDeletion(previewId)
   const changeSetting = {
     ...options,
-    closeButton: true,
-    dismissible: true,
     classNames: { actionButton: '!bg-secondary !text-secondary-foreground hover:!bg-secondary/80' },
     action: {
       label: translate('perfNotices.orcaChatHistory.changeSetting', 'Change setting'),
       onClick: openCleanupSetting
     }
   }
+  const unconfirmed = result.status === 'reply-unknown'
   if (
+    unconfirmed ||
     result.status === 'expired' ||
     result.status === 'failed' ||
     result.status === 'setting-unknown'
   ) {
     toast.error(
-      translate('perfNotices.orcaChatHistory.deleteFailed', "Couldn't delete old chats"),
+      unconfirmed
+        ? translate(
+            'perfNotices.orcaChatHistory.replyUnknown',
+            "Couldn't confirm whether old chats were deleted"
+          )
+        : translate('perfNotices.orcaChatHistory.deleteFailed', "Couldn't delete old chats"),
       {
         ...options,
-        closeButton: true,
-        dismissible: true,
-        description:
-          result.status === 'setting-unknown'
+        description: unconfirmed
+          ? undefined
+          : result.status === 'setting-unknown'
             ? translate('perfNotices.orcaChatHistory.settingUnknown', 'Nothing was deleted.')
             : translate(
                 'perfNotices.orcaChatHistory.nothingChanged',

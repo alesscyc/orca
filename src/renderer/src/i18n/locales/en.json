@@ -33545,6 +33545,7 @@
       "deleting": "Deleting old chats…",
       "changeSetting": "Change setting",
       "deleteFailed": "Couldn't delete old chats",
+      "replyUnknown": "Couldn't confirm whether old chats were deleted",
       "settingUnknown": "Nothing was deleted.",
       "nothingChanged": "Nothing was deleted and the setting wasn't changed.",
       "automatic": "Chats from deleted workspaces will now be cleaned up automatically.",
