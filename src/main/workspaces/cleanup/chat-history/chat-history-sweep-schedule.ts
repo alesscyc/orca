@@ -121,14 +121,14 @@ export class ChatHistorySweepSchedule {
 
   private exclusive<T>(work: () => Promise<T>): Promise<T> {
     const next = this.queue ? this.queue.then(work) : work()
-    const settled = next.catch(() => undefined)
-    this.queue = settled
-    void settled.then(() => {
-      if (this.queue === settled) {
+    const settled = next.finally(() => {
+      if (this.queue === tail) {
         this.queue = null
       }
     })
-    return next
+    const tail = settled.catch(() => undefined)
+    this.queue = tail
+    return settled
   }
 
   private async sweepWhenDue(
