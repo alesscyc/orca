@@ -213,11 +213,8 @@ export async function deleteOldOrcaChats(
     transcripts: swept?.transcripts ?? empty,
     elapsedMs: performance.now() - started
   })
-  if (uncertain || (signal.aborted && pending.size > 0)) {
-    return { status: 'reply-unknown' }
-  }
-  if (pending.size > 0) {
-    return { status: 'still-deleting' }
+  if (uncertain || pending.size > 0) {
+    return { status: uncertain || signal.aborted ? 'reply-unknown' : 'still-deleting' }
   }
   const left = selected.size - deleted
   return swept?.notScanned
