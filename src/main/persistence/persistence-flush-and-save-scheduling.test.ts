@@ -115,6 +115,32 @@ describe('Store', () => {
     })
   })
 
+  it('preserves a later transcript opt-out that matches the failed durable write', async () => {
+    const store = createStore()
+    store.updateSettings({ deleteChatHistoryWithWorkspace: true })
+    await store.flushPendingOrThrowAsync()
+    const write = vi
+      .spyOn(ProfileStateSqliteAuthority.prototype, 'writeSerializedDomains')
+      .mockImplementationOnce(() => {
+        store.updateSettings({ deleteAgentTranscriptsWithWorkspace: false })
+        throw new Error('settings write failed')
+      })
+    try {
+      await expect(
+        store.updateSettingsAndFlush({ deleteChatHistoryWithWorkspace: false })
+      ).rejects.toThrow('settings write failed')
+    } finally {
+      write.mockRestore()
+    }
+    await store.flushPendingOrThrowAsync()
+    await closeTestStores()
+    expect(createStore().getSettings()).toMatchObject({
+      deleteOrcaChatsWithWorkspace: true,
+      deleteAgentTranscriptsWithWorkspace: false,
+      deleteChatHistoryWithWorkspace: false
+    })
+  })
+
   it('garbage-collects stale local worktreeMeta at load with a 30-day grace', async () => {
     const OLD = Date.now() - 40 * 24 * 60 * 60 * 1000
     const RECENT = Date.now() - 1 * 24 * 60 * 60 * 1000

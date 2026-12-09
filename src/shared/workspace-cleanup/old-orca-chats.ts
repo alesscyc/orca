@@ -10,4 +10,4 @@ export type OldOrcaChatsPreview = {
 export type OldOrcaChatsDeletion =
   | { status: 'done'; deleted: number; bytes: number; left: number }
   | { status: 'not-checked'; left: number }
-  | { status: 'expired' | 'failed' | 'setting-unknown' | 'still-deleting' }
+  | { status: 'expired' | 'failed' | 'setting-unknown' | 'still-deleting' | 'reply-unknown' }

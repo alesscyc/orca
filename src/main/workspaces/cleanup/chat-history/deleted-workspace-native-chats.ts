@@ -65,7 +65,7 @@ export function listHostNativeChats(): AgentSessionRecord[] {
 
 export type OrcaChatDeletionObserver = {
   started: (sessionId: string) => void
-  settled: (sessionId: string, deleted: boolean) => void
+  settled: (sessionId: string, deleted: boolean | null) => void
 }
 
 /**
@@ -105,9 +105,10 @@ export async function forgetHostNativeChats(
             observer ? () => observer.started(sessionId) : undefined
           )
         } catch (error) {
-          if (!(error instanceof JournalIndeterminateWriteError)) {
-            observer?.settled(sessionId, false)
-          }
+          observer?.settled(
+            sessionId,
+            error instanceof JournalIndeterminateWriteError ? null : false
+          )
           throw error
         }
         observer?.settled(sessionId, deleted === true)

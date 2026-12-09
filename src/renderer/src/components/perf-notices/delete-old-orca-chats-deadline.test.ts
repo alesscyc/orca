@@ -23,12 +23,12 @@ it('keeps the outcome uncertain when the setting write outlasts the renderer dea
   expect(await result).toEqual({ status: 'reply-unknown' })
 })
 
-it('settles a local deletion after ten minutes without waiting for the IPC reply', async () => {
+it('reports uncertainty when the host reply is missing even with the setting on', async () => {
   vi.useFakeTimers()
   const reply = Promise.withResolvers<{ ok: true; result: OldOrcaChatsDeletion }>()
   vi.stubGlobal('window', { api: { runtime: { call: () => reply.promise } } })
   const result = requestOldOrcaChatDeletion('preview')
   await vi.advanceTimersByTimeAsync(600_000)
-  expect(await result).toEqual({ status: 'still-deleting' })
+  expect(await result).toEqual({ status: 'reply-unknown' })
   reply.resolve({ ok: true, result: { status: 'done', deleted: 1, bytes: 1024, left: 0 } })
 })

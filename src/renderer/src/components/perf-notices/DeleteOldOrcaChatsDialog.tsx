@@ -36,11 +36,9 @@ function openCleanupSetting(): void {
   openSettingsPage()
 }
 
-export async function requestOldOrcaChatDeletion(
-  previewId: string
-): Promise<OldOrcaChatsDeletion | { status: 'reply-unknown' }> {
+export async function requestOldOrcaChatDeletion(previewId: string): Promise<OldOrcaChatsDeletion> {
   const timeoutMs = DELETE_OLD_ORCA_CHATS_REPLY_MS
-  const result = await withTimeout(
+  return withTimeout(
     callRuntimeRpc<OldOrcaChatsDeletion>(
       runtimeTargetForOwnerEnvironment(null),
       'workspaceCleanup.deleteOldOrcaChats',
@@ -48,14 +46,7 @@ export async function requestOldOrcaChatDeletion(
       { timeoutMs }
     ),
     timeoutMs,
-    null
-  )
-  return (
-    result ?? {
-      status: useAppStore.getState().settings?.deleteOrcaChatsWithWorkspace
-        ? 'still-deleting'
-        : 'reply-unknown'
-    }
+    { status: 'reply-unknown' }
   )
 }
 

@@ -182,6 +182,7 @@ export async function deleteOldOrcaChats(
 
   const started = performance.now()
   const pending = new Set<string>()
+  let uncertain = false
   let deleted = 0
   let bytes = 0
   let swept: Awaited<ReturnType<typeof runSweep>> | undefined
@@ -191,7 +192,8 @@ export async function deleteOldOrcaChats(
       orcaChatDeletion: {
         started: (sessionId) => pending.add(sessionId),
         settled: (sessionId, committed) => {
-          pending.delete(sessionId)
+          const wasPending = pending.delete(sessionId)
+          uncertain ||= committed === null && wasPending
           if (committed) {
             deleted += 1
             bytes += selected.get(sessionId)?.bytes ?? 0
@@ -211,6 +213,9 @@ export async function deleteOldOrcaChats(
     transcripts: swept?.transcripts ?? empty,
     elapsedMs: performance.now() - started
   })
+  if (uncertain || (signal.aborted && pending.size > 0)) {
+    return { status: 'reply-unknown' }
+  }
   if (pending.size > 0) {
     return { status: 'still-deleting' }
   }

@@ -7,6 +7,8 @@ import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execu
 import { composeWorktreeId } from '../../../../shared/worktree/id'
 import { WORKSPACE_CLEANUP_RULE_GRACE_MS } from '../../../../shared/workspace-cleanup/workspace-cleanup-evaluation'
 import type { RuntimeStore } from '../../../runtime/construction/runtime-store-contract'
+import { JournalIndeterminateWriteError } from '../../../native-chat/agent-session-journal/journal-sql-owner-worker'
+import { ChatHistorySweepSchedule } from './chat-history-sweep-schedule'
 import {
   deleteChatHistoryOfDeletedWorkspaces,
   sweepDeletedWorkspaceChatHistory
@@ -100,7 +102,7 @@ it('deletes only previewed chats whose workspace is gone, and refuses an unprova
   const options = {
     orcaChatDeletion: {
       started: () => {},
-      settled: (id: string, deleted: boolean) => {
+      settled: (id: string, deleted: boolean | null) => {
         if (deleted) {
           committed.push(id)
         }
@@ -114,6 +116,25 @@ it('deletes only previewed chats whose workspace is gone, and refuses an unprova
   const unchecked = await deleteChatHistoryOfDeletedWorkspaces(store, signal, ids, options)
   expect(unchecked.notScanned).toBe(true)
   expect(committed).toEqual(['gone-b'])
+})
+
+it('reports uncertainty when the journal writer stops after accepting a delete', async () => {
+  const { store, signal } = selectedChatsFixture()
+  const chat = host.deps.store.listRecords()[0]
+  const picked = new Map([[chat.sessionId, { bytes: 1024, lastUsedAt: chat.updatedAt }]])
+  host.deps.store.forgetIdleChat.mockImplementationOnce(async (_forget, should, started) => {
+    if (await should()) {
+      started?.()
+      throw new JournalIndeterminateWriteError('writer exited before acknowledgement')
+    }
+    return false
+  })
+  const schedule = new ChatHistorySweepSchedule(store, signal)
+  await expect(
+    schedule.deleteOrcaChats(picked, Date.now() + 600_000, async () => {})
+  ).resolves.toEqual({
+    status: 'reply-unknown'
+  })
 })
 
 it('stops between native chat folders when their sweep budget is spent', async () => {

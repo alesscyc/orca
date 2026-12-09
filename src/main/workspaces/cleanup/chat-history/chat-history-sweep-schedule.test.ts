@@ -60,18 +60,25 @@ it('reports that the setting outcome is unknown when its writer loses the reply'
   expect(deleteChatHistoryOfDeletedWorkspaces).not.toHaveBeenCalled()
 })
 
-it('reports background cleanup instead of a count when a deletion lost its acknowledgement', async () => {
+it('reports background cleanup only when the host has a deletion in flight', async () => {
+  vi.useFakeTimers()
   const { schedule, replyBy, settings } = fixture()
+  const started = Promise.withResolvers<void>()
+  const work = Promise.withResolvers<typeof swept>()
   vi.mocked(deleteChatHistoryOfDeletedWorkspaces).mockImplementation(
-    async (_store, _signal, _ids, options) => {
+    (_store, _signal, _ids, options) => {
       options!.orcaChatDeletion!.started('chat')
-      return swept
+      started.resolve()
+      return work.promise
     }
   )
-  const result = await schedule.deleteOrcaChats(selected, replyBy, async () => {
+  const result = schedule.deleteOrcaChats(selected, replyBy, async () => {
     settings.deleteOrcaChatsWithWorkspace = true
   })
-  expect(result).toEqual({ status: 'still-deleting' })
+  await started.promise
+  await vi.advanceTimersByTimeAsync(15 * 60_000)
+  expect(await result).toEqual({ status: 'still-deleting' })
+  work.resolve(swept)
 })
 
 it('counts an acknowledged commit when the sweep stops before finishing post-commit cleanup', async () => {
