@@ -181,7 +181,7 @@ export default function WorkspaceCleanupSetupDialog(): React.JSX.Element {
           busy={flow.busy}
           showCloseButton={!flow.busy}
         >
-          <DialogHeader className="shrink-0 px-5 pt-5 pb-3 text-left">
+          <DialogHeader className="mx-5 mt-5 mb-3 shrink-0 text-left">
             <DialogTitle>
               {t('components.settings.workspaceCleanup.automatic.title', 'Automatic cleanup')}
             </DialogTitle>
@@ -219,7 +219,7 @@ export default function WorkspaceCleanupSetupDialog(): React.JSX.Element {
               }
             />
           </div>
-          <DialogFooter variant="bar" className="shrink-0 items-center bg-muted/30">
+          <DialogFooter variant="bar" className="shrink-0 items-center">
             {dirty ? (
               <p role="status" className="mr-auto text-xs tabular-nums text-muted-foreground">
                 {checking

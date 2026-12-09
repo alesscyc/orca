@@ -121,7 +121,7 @@ it('durably saves the new rules before deleting only the confirmed workspace', a
     }
   ]
   const runner = new WorkspaceCleanupRunner({
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- The runtime fixture reads real Git worktrees and deletes through Git.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the runtime fixture supplies the host subset used to read and remove real Git worktrees.
     runtime: {
       getWorktreePs: async () => ({
         truncated: false,
