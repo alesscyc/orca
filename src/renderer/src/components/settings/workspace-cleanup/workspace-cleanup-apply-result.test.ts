@@ -16,6 +16,8 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+const toasts = () => toast.getToasts().filter((entry) => 'title' in entry)
+
 const input = {
   rules: { ...getDefaultWorkspaceCleanupRules(), merged: { enabled: true } },
   expectedRules: getDefaultWorkspaceCleanupRules(),
@@ -101,14 +103,12 @@ it('replaces an unanswered loading toast with an unknown outcome at the local de
   const id = loading.mock.results[0].value
   await vi.advanceTimersByTimeAsync(10 * 60 * 1000)
   await settled
-  expect(toast.getToasts().find((entry) => entry.id === id)?.title).toBe(
-    'Cleanup may still be running'
-  )
+  expect(toasts().find((entry) => entry.id === id)?.title).toBe('Cleanup may still be running')
 })
 
 it('reports an unknown outcome when the local transport rejects', async () => {
   vi.mocked(callRuntimeRpc).mockRejectedValueOnce(new Error('connection lost'))
-  const before = toast.getToasts().length
+  const before = toasts().length
   await applyWorkspaceCleanupRules(input)
   expect(
     toast
@@ -122,10 +122,10 @@ it('does not publish a cleanup result into a window that has closed', async () =
   const reply = Promise.withResolvers<WorkspaceCleanupApplyResult>()
   vi.mocked(callRuntimeRpc).mockReturnValueOnce(reply.promise)
   const settled = applyWorkspaceCleanupRules(input)
-  const latest = toast.getToasts().at(-1)
+  const latest = toasts().at(-1)
   expect(latest?.title).toBe('Deleting 1 workspace…')
   window.dispatchEvent(new Event('pagehide'))
   reply.resolve({ ...none, deleted: 1 })
   await settled
-  expect(toast.getToasts().at(-1)?.title).toBe('Deleting 1 workspace…')
+  expect(toasts().at(-1)?.title).toBe('Deleting 1 workspace…')
 })

@@ -67,7 +67,7 @@ export class WorkspaceCleanupRunGate {
     const expiresAt = Math.min(deadline, Date.now() + WORKSPACE_CLEANUP_APPLY_TIMEOUT_MS)
     let pending = this.pending ?? this.current
     while (pending && Date.now() < expiresAt) {
-      await withTimeout(pending, expiresAt - Date.now(), null)
+      await withTimeout<unknown>(pending, expiresAt - Date.now(), null)
       pending = this.pending ?? this.current
     }
     if (this.signal.aborted || Date.now() >= expiresAt) {
