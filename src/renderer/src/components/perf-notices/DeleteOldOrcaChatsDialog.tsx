@@ -147,7 +147,7 @@ async function deleteOldChats(previewId: string): Promise<void> {
       result.bytes > 0 &&
       translate(
         'perfNotices.orcaChatHistory.reclaimed',
-        'About {{size}} will be freed in the background over the next few minutes.',
+        'About {{size}} will be freed in the background.',
         {
           size: formatBytes(result.bytes)
         }

@@ -33554,7 +33554,7 @@
       "notChecked": "Some of your workspace folders couldn't be checked right now, so nothing was deleted yet.",
       "left_one": "{{count, number}} chat wasn't deleted this time.",
       "left_other": "{{count, number}} chats weren't deleted this time.",
-      "reclaimed": "About {{size}} will be freed in the background over the next few minutes.",
+      "reclaimed": "About {{size}} will be freed in the background.",
       "deleted_one": "Deleted {{count, number}} old chat",
       "deleted_other": "Deleted {{count, number}} old chats",
       "confirmTitle_one": "Delete {{count, number}} chat from deleted workspaces?",
