@@ -1703,6 +1703,7 @@
     "perfNotices.orcaChatHistory.notChecked",
     "perfNotices.orcaChatHistory.nothingChanged",
     "perfNotices.orcaChatHistory.reclaimed",
+    "perfNotices.orcaChatHistory.replyUnknown",
     "perfNotices.orcaChatHistory.review",
     "perfNotices.orcaChatHistory.settingUnknown",
     "perfNotices.orcaChatHistory.stillDeleting",
