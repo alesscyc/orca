@@ -115,8 +115,7 @@ it('reports an unknown outcome when the local transport rejects', async () => {
   const before = toasts().length
   await applyWorkspaceCleanupRules(input)
   expect(
-    toast
-      .getToasts()
+    toasts()
       .slice(before)
       .map((entry) => entry.title)
   ).toEqual(['Cleanup may still be running'])
