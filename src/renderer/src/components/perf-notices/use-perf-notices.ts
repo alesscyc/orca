@@ -127,7 +127,7 @@ async function nextNotice(
     OLD_CHATS_MEASURE_TIMEOUT_MS,
     null
   )
-  return blocked() || !preview || preview.bytes < ORCA_CHAT_HISTORY_NOTICE_BYTES
+  return !preview || preview.bytes < ORCA_CHAT_HISTORY_NOTICE_BYTES
     ? null
     : { id: 'orca-chat-history', ...preview }
 }
@@ -144,6 +144,7 @@ function startPerfNoticeLoop(): () => void {
   let reading = false
   let disposed = false
   let lastKeyAt = 0
+  let retainedNotice: Extract<PerfNotice, { id: 'orca-chat-history' }> | null = null
   const isQuietTime = (): boolean =>
     Date.now() - lastKeyAt < TYPING_QUIET_MS ||
     useAppStore.getState().activeModal !== 'none' ||
@@ -174,22 +175,37 @@ function startPerfNoticeLoop(): () => void {
     }
     reading = true
     try {
-      const notice = await nextNotice(Date.now(), blocked, tracking)
+      const now = Date.now()
+      if (retainedNotice && retainedNotice.expiresAt <= now) {
+        retainedNotice = null
+      }
+      const notice = retainedNotice ?? (await nextNotice(now, blocked, tracking))
       const shownAt = Date.now()
+      retainedNotice = null
       // Why: during the read, another window may have shown a toast, or the user changed a setting.
-      if (notice && !blocked() && mayShow(notice.id, shownAt) && stillApplies(notice)) {
-        showPerfNotice(notice, shownAt)
+      if (
+        !disposed &&
+        notice &&
+        (notice.id !== 'orca-chat-history' || notice.expiresAt > shownAt) &&
+        mayShow(notice.id, shownAt) &&
+        stillApplies(notice)
+      ) {
+        if (!blocked()) {
+          showPerfNotice(notice, shownAt)
+        } else if (notice.id === 'orca-chat-history') {
+          retainedNotice = notice
+        }
       }
     } catch {
       // A failed reading waits for the next interval instead of retrying hot.
     } finally {
       reading = false
     }
-    schedule(READ_INTERVAL_MS)
+    schedule(retainedNotice ? QUIET_RETRY_MS : READ_INTERVAL_MS)
   }
   const onActivity = (): void => {
     if (timer === null && !reading) {
-      schedule(MINUTE)
+      schedule(retainedNotice ? 0 : MINUTE)
     }
   }
   const onKey = (): void => {
@@ -201,6 +217,7 @@ function startPerfNoticeLoop(): () => void {
   onActivity()
   return () => {
     disposed = true
+    retainedNotice = null
     clear()
     unsubscribe()
     window.removeEventListener('blur', clear)

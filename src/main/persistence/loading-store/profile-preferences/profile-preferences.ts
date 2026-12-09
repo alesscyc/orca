@@ -2,6 +2,7 @@ import { normalizeFeatureTipIds } from '../../../../shared/feature-education/fea
 import { DEFAULT_STATUS_BAR_ITEMS } from '../../../../shared/status-bar/status-bar-defaults'
 import type { StatusBarItem } from '../../../../shared/ui-chrome/ui-chrome-types'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import { chatHistoryDeletionUpdates } from '../../../../shared/settings/workspace-chat-history-settings'
 import { retireAtRestCommandSettings } from '../../../native-chat/agent-session-wire/options/at-rest-command-context'
 import { createAgentModelCatalogSettingsExpiry } from '../../../native-chat/agent-model-catalog/agent-model-catalog-account-expiry'
 import { agentModelCatalogStore } from '../../../native-chat/agent-model-catalog/agent-model-catalog-store'
@@ -107,6 +108,7 @@ export class ProfilePreferences {
       const next = this.updateSettings(updates)
       const previousEntries = new Map(Object.entries(previous))
       const updateKeys = new Set(Object.keys(updates))
+      const chatHistoryKeys = Object.keys(chatHistoryDeletionUpdates(previous, updates))
       changedUpdates = Object.fromEntries(
         Object.entries(next).filter(
           ([key, value]) => updateKeys.has(key) && !Object.is(previousEntries.get(key), value)
@@ -115,16 +117,17 @@ export class ProfilePreferences {
       return {
         value: undefined,
         rollback: () => {
+          const rollbackKeys = new Set([...updateKeys, ...chatHistoryKeys])
           const currentEntries = new Map(Object.entries(runtime.state.settings))
           const nextEntries = new Map(Object.entries(next))
           const restoredUpdates: Record<string, unknown> = Object.fromEntries(
             Object.entries(previous).filter(
               ([key]) =>
-                updateKeys.has(key) && Object.is(currentEntries.get(key), nextEntries.get(key))
+                rollbackKeys.has(key) && Object.is(currentEntries.get(key), nextEntries.get(key))
             )
           )
           const restoredSettings = { ...runtime.state.settings, ...restoredUpdates }
-          for (const key of updateKeys) {
+          for (const key of rollbackKeys) {
             if (
               !previousEntries.has(key) &&
               Object.is(currentEntries.get(key), nextEntries.get(key))
@@ -132,6 +135,13 @@ export class ProfilePreferences {
               Reflect.deleteProperty(restoredSettings, key)
               restoredUpdates[key] = undefined
             }
+          }
+          if (chatHistoryKeys.length > 0) {
+            // A concurrent settings write can change either part during the disk wait.
+            restoredSettings.deleteChatHistoryWithWorkspace = chatHistoryDeletionUpdates(
+              restoredSettings,
+              { deleteOrcaChatsWithWorkspace: restoredSettings.deleteOrcaChatsWithWorkspace }
+            ).deleteChatHistoryWithWorkspace
           }
           createAgentModelCatalogSettingsExpiry(agentModelCatalogStore, runtime.state.settings)(
             restoredUpdates,
