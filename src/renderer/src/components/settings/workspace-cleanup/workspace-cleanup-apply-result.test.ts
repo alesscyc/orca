@@ -16,7 +16,11 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const toasts = () => toast.getToasts().filter((entry) => 'title' in entry)
+const toasts = () =>
+  toast.getToasts().map((entry) => ({
+    id: entry.id,
+    title: 'title' in entry ? entry.title : undefined
+  }))
 
 const input = {
   rules: { ...getDefaultWorkspaceCleanupRules(), merged: { enabled: true } },
