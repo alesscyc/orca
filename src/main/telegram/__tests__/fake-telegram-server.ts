@@ -276,7 +276,7 @@ export class FakeTelegramServer {
   private async handleGetUpdates(
     bot: FakeBotSlot,
     body: Record<string, unknown>,
-    req: IncomingMessage,
+    _req: IncomingMessage,
     res: ServerResponse
   ): Promise<void> {
     if (bot.webhookUrl) {
@@ -299,10 +299,10 @@ export class FakeTelegramServer {
         const timer = setTimeout(done, timeoutMs)
         function done() {
           clearTimeout(timer)
-          req.off('close', done)
+          res.off('close', done)
           resolve()
         }
-        req.on('close', done)
+        res.on('close', done)
         bot.waiters.push(done)
       })
     }
