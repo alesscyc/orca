@@ -18,12 +18,16 @@ import { syncBotLaunchOptions } from '../../../bots/bot-launch-sync'
 import { normalizeBotProjectUpdate } from '../../../../shared/bots/bot-project-context'
 import { sameBotAgentSetup } from '../../../../shared/bots/bot-agent-setup'
 import type { Bot } from '../../../../shared/bot-types'
+import { telegramConnectorOn } from '../../../telegram/telegram-switch'
 
 export async function updateBot(params: BotUpdateParams, context: RpcContext) {
   if (params.updates.slackMirror !== undefined) {
     ownerOnly(context, 'Only the owner can change what posts to Slack')
   }
   const u = params.updates
+  if ((u.telegramBots !== undefined || u.telegramMirror !== undefined) && !telegramConnectorOn()) {
+    throw new Error('telegram_off')
+  }
   if (
     u.members !== undefined ||
     u.addMembers !== undefined ||
