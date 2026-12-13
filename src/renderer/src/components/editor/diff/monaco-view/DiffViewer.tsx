@@ -50,6 +50,7 @@ import { useDiffViewerEditorOptions } from './use-diff-viewer-editor-options'
 import { diffModifiedFileText } from './diff-model-file-text'
 import { withoutByteOrderMark } from '../../../../../../shared/text/byte-order-mark'
 import { appStoreActions } from '@/store/actions'
+import { useMonacoDiffGitBlame } from '../../blame/use-monaco-diff-git-blame'
 
 export default function DiffViewer({
   modelKey,
@@ -72,7 +73,8 @@ export default function DiffViewer({
   onContentChange,
   onSave,
   largeDiffRenderLimit,
-  largeDiffSaveContentAvailable
+  largeDiffSaveContentAvailable,
+  gitBlame = null
 }: DiffViewerProps): React.JSX.Element {
   const t = useTranslate()
   const diffWordWrap = useAppStore((s) => s.settings?.diffWordWrap)
@@ -82,12 +84,10 @@ export default function DiffViewer({
     worktreeId,
     noteSource
   )
-  const addDiffComment = appStoreActions.addDiffComment
-  const deleteDiffComment = appStoreActions.deleteDiffComment
   const language = usePluginSyntaxLanguage(filePath, coreLanguage)
-  const updateDiffComment = appStoreActions.updateDiffComment
+  const { addDiffComment, deleteDiffComment, updateDiffComment, setScrollToDiffCommentId } =
+    appStoreActions
   const scrollToDiffCommentId = useAppStore((s) => s.scrollToDiffCommentId)
-  const setScrollToDiffCommentId = appStoreActions.setScrollToDiffCommentId
   const diffComments = useMemo(() => {
     const matchesPath = pathSpellingMatcher(
       relativePath,
@@ -106,7 +106,8 @@ export default function DiffViewer({
   useLayoutEffect(() => {
     diffWordWrapRef.current = diffWordWrap
   }, [diffWordWrap])
-  const [modifiedEditor, setModifiedEditor] = useState<editor.IStandaloneCodeEditor | null>(null)
+  const [mountedDiff, setMountedDiff] = useState<editor.IStandaloneDiffEditor | null>(null)
+  const modifiedEditor = mountedDiff?.getModifiedEditor() ?? null
   const editableFileId = editable ? modelOwnerKey : undefined
   const newModelLineEnding = useOpenFileNewModelLineEnding(editableFileId)
   useDiffModelLineEnding(editable ? modifiedEditor : null, newModelLineEnding, language)
@@ -127,6 +128,7 @@ export default function DiffViewer({
     () => largeDiffRenderLimit ?? getLargeDiffRenderLimit({ originalContent, modifiedContent }),
     [largeDiffRenderLimit, originalContent, modifiedContent]
   )
+  useMonacoDiffGitBlame(mountedDiff, gitBlame)
   const hasLineCommentAction = Boolean(worktreeId || onAddLineComment)
 
   // Forward only owned notes so viewers cannot race to acknowledge another surface’s request.
@@ -244,7 +246,7 @@ export default function DiffViewer({
     if (fallenBackEditor) {
       unregisterDiffEditor(fallenBackEditor)
     }
-    setModifiedEditor(null)
+    setMountedDiff(null)
   }, [unregisterDiffEditor])
 
   const onSaveRef = useRef(onSave)
@@ -300,7 +302,7 @@ export default function DiffViewer({
         viewStateRestoreRef.current = null
         unregisterDiffEditor(diffEditor)
         diffEditorRef.current = null
-        setModifiedEditor(null)
+        setMountedDiff(null)
       })
       diffEditor.onDidDispose(preserveDiffViewStateAcrossModelSwaps(diffEditor).dispose)
       // Before the content listener attaches, so reconciling never reads as a user edit.
@@ -310,7 +312,7 @@ export default function DiffViewer({
       setupCopy(modifiedEditor, monaco, filePath, propsRef)
       diffHistoryCleanupRef.current?.()
       diffHistoryCleanupRef.current = installMonacoDiffHistoryBindings(diffEditor)
-      setModifiedEditor(modifiedEditor)
+      setMountedDiff(diffEditor)
 
       // Restore cursor and selection across both panes alongside scroll.
       const savedViewState = diffViewStateCache.get(modelKey)

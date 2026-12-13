@@ -29,6 +29,8 @@ import { DiffSectionSaveConflictBar } from './DiffSectionSaveConflictBar'
 import { onDiffModelEdit, useDiffModelLineEnding } from '../monaco-view/diff-model-line-ending'
 import { isEditableDiffSection } from './diff-section-types'
 import { appStoreActions } from '@/store/actions'
+import { useMonacoDiffGitBlame } from '../../blame/use-monaco-diff-git-blame'
+import { diffGitBlameSourceForSection } from '../../blame/diff-git-blame-source'
 
 export const DiffSectionItem = memo(function DiffSectionItem({
   section,
@@ -39,6 +41,7 @@ export const DiffSectionItem = memo(function DiffSectionItem({
   sectionHeight,
   worktreeId,
   noteSource = NO_RESOURCE_EVIDENCE,
+  gitBlameTab,
   newModelLineEnding = null,
   loadSection,
   loadDeferredSection,
@@ -91,6 +94,8 @@ export const DiffSectionItem = memo(function DiffSectionItem({
   const [modifiedEditor, setModifiedEditor] = useState<monacoEditor.ICodeEditor | null>(null)
   useDiffModelLineEnding(isEditable ? modifiedEditor : null, newModelLineEnding, language)
   const diffEditorRef = useRef<monacoEditor.IStandaloneDiffEditor | null>(null)
+  const [mountedDiffEditor, setMountedDiffEditor] =
+    useState<monacoEditor.IStandaloneDiffEditor | null>(null)
   const lineNumberOptionsSubRef = useRef<{ dispose: () => void } | null>(null)
   const hasLineCommentAction = Boolean(worktreeId || onAddLineComment)
 
@@ -104,6 +109,10 @@ export const DiffSectionItem = memo(function DiffSectionItem({
       section,
       sectionHeight
     })
+  useMonacoDiffGitBlame(
+    isLargeDiffLimited ? null : mountedDiffEditor,
+    gitBlameTab ? diffGitBlameSourceForSection(gitBlameTab, section) : null
+  )
 
   // Forward only this section’s scroll target to avoid waking unrelated decorators.
   const pendingScrollForThisSection = useMemo(() => {
@@ -231,6 +240,7 @@ export const DiffSectionItem = memo(function DiffSectionItem({
     }
 
     setModifiedEditor(modified)
+    setMountedDiffEditor(editor)
     // Monaco disposes inner editors on unmount; clear state so decorators and drafts cannot retain a disposed instance.
     modified.onDidDispose(() => {
       contentSizeSub.dispose()
@@ -246,6 +256,7 @@ export const DiffSectionItem = memo(function DiffSectionItem({
         modifiedEditorsRef.current.delete(index)
       }
       setModifiedEditor(null)
+      setMountedDiffEditor(null)
       disposeDiffModels()
     })
 

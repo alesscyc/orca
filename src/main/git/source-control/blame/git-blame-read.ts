@@ -1,5 +1,10 @@
-import { basename, dirname, join } from 'node:path'
-import type { GitBlameResult } from '../../../../shared/git/blame/git-blame-types'
+import { stat } from 'node:fs/promises'
+import { dirname, join, relative, sep } from 'node:path'
+import type {
+  GitBlameReadOptions,
+  GitBlameResult
+} from '../../../../shared/git/blame/git-blame-types'
+import { isValidGitBlameRev } from '../../../../shared/git/blame/git-blame-rev'
 import { parseGitBlameIncremental } from '../../../../shared/git/blame/git-blame-incremental-parser'
 import { InFlightPromiseDedupe } from '../../../../shared/concurrency/in-flight-promise-dedupe'
 import {
@@ -20,17 +25,22 @@ const blameCache = new GitBlameResultCache()
 const blameReadDedupe = new InFlightPromiseDedupe<GitBlameResult>(180_000)
 
 /**
- * Blame `filePath` as committed at HEAD. Git runs from the file's own directory so it finds the
- * repo that owns the file, which may be a child repo of a folder workspace.
+ * Blame `filePath` as committed at `rev` (HEAD by default). Git runs from the file's own directory
+ * so it finds the repo that owns the file, which may be a child repo of a folder workspace; a
+ * directory gone from the working tree (a deleted or renamed file at an older revision) runs from
+ * its nearest existing ancestor instead.
  */
 export async function getBlame(
   worktreePath: string,
   filePath: string,
   options: GitRuntimeOptions = {},
-  knownHeadOid?: string
+  { knownHeadOid, rev = 'HEAD' }: GitBlameReadOptions = {}
 ): Promise<GitBlameResult> {
-  const fileDir = join(worktreePath, dirname(filePath))
-  const head = await resolveHead(fileDir, options)
+  if (!isValidGitBlameRev(rev)) {
+    throw new Error('Invalid git blame revision')
+  }
+  const { fileDir, fileName } = await nearestExistingFileDir(worktreePath, filePath)
+  const head = await resolveHead(fileDir, rev, options)
   if (!head) {
     return UNAVAILABLE
   }
@@ -39,7 +49,6 @@ export async function getBlame(
   if (baseline === knownHeadOid) {
     return { kind: 'unchanged' }
   }
-  const fileName = basename(filePath)
   const repoPath = `${head.prefix}${fileName}`
   const key = `${head.commonDir}\0${baseline}\0${repoPath}`
   const cached = blameCache.get(key)
@@ -58,8 +67,37 @@ export async function getBlame(
   })
 }
 
+/** `fileName` is relative to `fileDir`, with forward slashes as git pathspecs expect. */
+async function nearestExistingFileDir(
+  worktreePath: string,
+  filePath: string
+): Promise<{ fileDir: string; fileName: string }> {
+  const absolutePath = join(worktreePath, filePath)
+  for (let dir = dirname(filePath); dir !== '.' && dir !== dirname(dir); dir = dirname(dir)) {
+    const fileDir = join(worktreePath, dir)
+    if (await isDirectory(fileDir)) {
+      return { fileDir, fileName: toGitPathspec(relative(fileDir, absolutePath)) }
+    }
+  }
+  return { fileDir: worktreePath, fileName: toGitPathspec(relative(worktreePath, absolutePath)) }
+}
+
+// POSIX names may contain a backslash; only Windows separators are rewritten.
+function toGitPathspec(path: string): string {
+  return sep === '\\' ? path.replaceAll('\\', '/') : path
+}
+
+async function isDirectory(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isDirectory()
+  } catch {
+    return false
+  }
+}
+
 async function resolveHead(
   fileDir: string,
+  rev: string,
   options: GitRuntimeOptions
 ): Promise<{ oid: string; commonDir: string; prefix: string; shallow: boolean } | null> {
   try {
@@ -71,7 +109,7 @@ async function resolveHead(
         '--is-shallow-repository',
         '--verify',
         '--quiet',
-        'HEAD^{commit}'
+        `${rev}^{commit}`
       ],
       gitReadOptionsForWorktree(fileDir, options)
     )
