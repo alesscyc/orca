@@ -92,6 +92,8 @@ jobs:
           retry_wait_seconds: 30
           command: pnpm install --frozen-lockfile
 
+      - uses: ./.github/actions/install-mobile-dependencies
+
       - name: Build desktop installer
         shell: bash
         run: ${{ matrix.build_cmd }}
