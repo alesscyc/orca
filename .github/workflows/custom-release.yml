@@ -45,7 +45,7 @@ jobs:
               dist/*.exe
           - name: mac-arm64
             os: macos-15
-            build_cmd: pnpm run build:desktop && pnpm run build:native && pnpm run ensure:electron-runtime && pnpm exec electron-builder --config config/electron-builder.config.cjs --mac --publish never
+            build_cmd: pnpm run build:desktop && pnpm run build:native && pnpm run ensure:electron-runtime && pnpm exec electron-builder --config config/electron-builder.config.cjs --mac --arm64 --publish never
             artifact_paths: |
               dist/*.dmg
               dist/*.zip
