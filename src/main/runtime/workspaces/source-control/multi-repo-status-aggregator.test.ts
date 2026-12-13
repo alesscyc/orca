@@ -76,6 +76,7 @@ describe('multi-repo Source Control & nested .git discovery', () => {
     await fs.writeFile(path.join(beDir, 'api.ts'), 'updated\n', 'utf8')
     await execFileAsync('git', ['add', 'api.ts'], { cwd: beDir })
     await fs.writeFile(path.join(feDir, 'new file.tsx'), 'export {}\n', 'utf8')
+    await execFileAsync('git', ['mv', 'app.tsx', 'app renamed.tsx'], { cwd: feDir })
     await fs.writeFile(path.join(linkedWtDir, 'lib.ts'), 'changed\n', 'utf8')
 
     const snapshot = await collectMultiRepoWorkspaceStatus({
@@ -83,7 +84,7 @@ describe('multi-repo Source Control & nested .git discovery', () => {
       discoveryOptions: { maxDepth: 2, ignoreRelativePaths: ['vendor/ignored-repo'] }
     })
 
-    expect(snapshot.totalChangedFiles).toBe(3)
+    expect(snapshot.totalChangedFiles).toBe(4)
     const byRel = new Map(snapshot.repositories.map((r) => [r.relativePath, r]))
     expect(byRel.get('my-space-be')?.branch).toBe('feat-be')
     expect(byRel.get('my-space-be')?.changes).toEqual([
@@ -97,6 +98,15 @@ describe('multi-repo Source Control & nested .git discovery', () => {
       }
     ])
     expect(byRel.get('my-space-fe')?.changes).toEqual([
+      {
+        path: 'app renamed.tsx',
+        oldPath: 'app.tsx',
+        indexStatus: 'R',
+        worktreeStatus: '.',
+        staged: true,
+        unstaged: false,
+        untracked: false
+      },
       {
         path: 'new file.tsx',
         indexStatus: '?',

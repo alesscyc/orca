@@ -77,7 +77,9 @@ export const GitDiff = lazyZodSchema(() =>
     staged: z.boolean(),
     compareAgainstHead: z.boolean().optional(),
     encoding: GitDiffEncoding.optional(),
-    oldPath: z.string().optional()
+    oldPath: z.string().optional(),
+    /** A Git member checkout of this Task Folder; `filePath` is then relative to it. */
+    taskFolderMemberRoot: z.string().min(1).optional()
   })
 )
 

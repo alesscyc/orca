@@ -21,10 +21,18 @@ export function findCompanionGitMember(
   worktreeId: string,
   memberRootPath: string
 ): TaskFolderMemberCheckout | undefined {
-  const members =
-    readWorktreeMetaForHost(store, worktreeId, LOCAL_EXECUTION_HOST_ID)?.taskFolderMembers ?? []
+  return findGitMemberAtRoot(
+    readWorktreeMetaForHost(store, worktreeId, LOCAL_EXECUTION_HOST_ID)?.taskFolderMembers,
+    memberRootPath
+  )
+}
+
+export function findGitMemberAtRoot(
+  members: readonly TaskFolderMemberCheckout[] | undefined,
+  memberRootPath: string
+): TaskFolderMemberCheckout | undefined {
   const targetPath = path.resolve(memberRootPath)
-  return members.find(
+  return members?.find(
     (entry) => entry.kind === 'git' && path.resolve(entry.checkoutPath) === targetPath
   )
 }

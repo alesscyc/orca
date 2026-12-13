@@ -10,6 +10,8 @@ export type DiscoveredGitRepoRoot = {
 
 export type MultiRepoFileChange = {
   path: string
+  /** A rename or copy's source path; absent from older hosts. */
+  oldPath?: string
   indexStatus: string
   worktreeStatus: string
   staged: boolean

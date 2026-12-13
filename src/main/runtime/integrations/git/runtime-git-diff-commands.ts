@@ -1,3 +1,7 @@
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { isPathInsideOrEqual } from '../../../../shared/file-access/cross-platform-path'
+import { findGitMemberAtRoot } from '../../workspaces/task-folder/project-worktree-companion-actions'
 import type {
   GitBranchCompareResult,
   GitCommitCompareResult,
@@ -17,8 +21,51 @@ import {
   normalizeRuntimeGitRelativePath,
   requireLocalRuntimeGitRoute,
   requireRuntimeGitProvider,
-  type RuntimeGitCommandHost
+  type RuntimeGitCommandHost,
+  type RuntimeGitTarget
 } from './runtime-git-command-target'
+
+// Why: only a member this host recorded may be read, and no symlink may lead the read out of it.
+async function recordedTaskFolderGitMemberRoot(
+  target: RuntimeGitTarget,
+  memberRoot: string,
+  relativePaths: readonly string[]
+): Promise<string> {
+  const member = findGitMemberAtRoot(target.worktree.taskFolderMembers, memberRoot)
+  if (!member) {
+    throw new Error('Access denied: not a Git member of this Task Folder')
+  }
+  const realRoot = await fs.realpath(member.checkoutPath)
+  if (target.worktree.taskFolderRoot) {
+    const realTaskFolderRoot = await fs.realpath(target.worktree.taskFolderRoot)
+    if (!isPathInsideOrEqual(realTaskFolderRoot, realRoot)) {
+      throw new Error('Access denied: member checkout leaves the Task Folder')
+    }
+  }
+  for (const relativePath of relativePaths) {
+    const real = await realpathOfDeepestExisting(path.join(member.checkoutPath, relativePath))
+    if (!isPathInsideOrEqual(realRoot, real)) {
+      throw new Error('Access denied: path leaves the Task Folder member checkout')
+    }
+  }
+  return member.checkoutPath
+}
+
+// A deleted or not-yet-created file still has to resolve through its existing parent folders.
+async function realpathOfDeepestExisting(candidate: string): Promise<string> {
+  try {
+    return await fs.realpath(candidate)
+  } catch (error) {
+    const parent = path.dirname(candidate)
+    if (
+      !(error instanceof Error && 'code' in error && error.code === 'ENOENT') ||
+      parent === candidate
+    ) {
+      throw error
+    }
+    return path.join(await realpathOfDeepestExisting(parent), path.basename(candidate))
+  }
+}
 
 export class RuntimeGitDiffCommands {
   constructor(private readonly host: RuntimeGitCommandHost) {}
@@ -31,19 +78,23 @@ export class RuntimeGitDiffCommands {
     compareAgainstHead?: boolean,
     maxContentBytes?: number,
     oldPath?: string,
-    encoding?: GitDiffEncodingOptions
+    encoding?: GitDiffEncodingOptions,
+    taskFolderMemberRoot?: string
   ): Promise<GitDiffResult> {
     const target = await this.host.resolveRuntimeGitTarget(worktreeSelector)
+    const provider = requireRuntimeGitProvider(target, { diffEncoding: encoding })
     const relativePath = normalizeRuntimeGitRelativePath(filePath)
     const oldRelativePath = oldPath ? normalizeRuntimeGitRelativePath(oldPath) : undefined
+    const gitRoot =
+      taskFolderMemberRoot === undefined
+        ? target.worktree.path
+        : await recordedTaskFolderGitMemberRoot(
+            target,
+            taskFolderMemberRoot,
+            oldRelativePath ? [relativePath, oldRelativePath] : [relativePath]
+          )
     return assertGitDiffWithinTransportBudget(
-      await requireRuntimeGitProvider(target, { diffEncoding: encoding }).getDiff(
-        target.worktree.path,
-        relativePath,
-        staged,
-        compareAgainstHead,
-        oldRelativePath
-      ),
+      await provider.getDiff(gitRoot, relativePath, staged, compareAgainstHead, oldRelativePath),
       maxContentBytes
     )
   }

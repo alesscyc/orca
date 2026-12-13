@@ -28,7 +28,8 @@ export function useSourceControlRowOpening({
   worktreePath,
   visibleSelectionEntries,
   visibleBranchRowKeys,
-  branchSummary
+  branchSummary,
+  addedMarkdownAsDiff = false
 }: {
   isMac: boolean
   activeWorktreeId: string | null
@@ -36,6 +37,7 @@ export function useSourceControlRowOpening({
   visibleSelectionEntries: FlatEntry[]
   visibleBranchRowKeys: readonly string[]
   branchSummary: GitBranchCompareSummary | null
+  addedMarkdownAsDiff?: boolean
 }) {
   const scope = useSourceControlScope()
   const executionHostId = scope?.executionHostId
@@ -108,15 +110,23 @@ export function useSourceControlRowOpening({
       }
       const targetGroupId = resolveSplitTargetGroupId(event)
       const openAsPreview = shouldOpenSourceControlRowAsPreview(event, targetGroupId)
-      openUncommittedEntry(useAppStore.getState(), activeWorktreeId, worktreePath, entry, {
-        targetGroupId,
-        preview: openAsPreview,
-        placementWorkspaceId,
-        executionHostId,
-        runtimeEnvironmentId
-      })
+      openUncommittedEntry(
+        useAppStore.getState(),
+        activeWorktreeId,
+        worktreePath,
+        entry,
+        {
+          targetGroupId,
+          preview: openAsPreview,
+          placementWorkspaceId,
+          executionHostId,
+          runtimeEnvironmentId
+        },
+        addedMarkdownAsDiff
+      )
     },
     [
+      addedMarkdownAsDiff,
       placementWorkspaceId,
       executionHostId,
       runtimeEnvironmentId,

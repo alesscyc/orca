@@ -9,7 +9,9 @@ export function openUncommittedEntry(
   worktreeId: string,
   worktreePath: string,
   entry: GitStatusEntry,
-  options: Parameters<AppState['openDiff']>[5] = {}
+  options: Parameters<AppState['openDiff']>[5] = {},
+  /** Open an added or untracked Markdown file as a diff where its file can't be read by path. */
+  addedMarkdownAsDiff = false
 ): void {
   const language = detectLanguage(entry.path)
   if (entry.conflictKind && entry.conflictStatus) {
@@ -22,6 +24,7 @@ export function openUncommittedEntry(
   const filePath = joinGitFilePath(worktreePath, entry.path)
   if (
     language === 'markdown' &&
+    !addedMarkdownAsDiff &&
     entry.area !== 'staged' &&
     (entry.status === 'added' || entry.status === 'untracked')
   ) {
