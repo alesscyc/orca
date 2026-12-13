@@ -43,6 +43,7 @@ export function TaskFolderUnifiedSourceControl({
   const [pushingRoot, setPushingRoot] = useState<string | null>(null)
   const { snapshot, failure, loadStatus } = useTaskFolderStatus(route, taskFolderRoot, members)
   const blocked = batchRunning || failure !== null
+  const isMac = useMemo(() => navigator.userAgent.includes('Mac'), [])
 
   const repositories = useMemo(() => snapshot?.repositories ?? [], [snapshot])
   const totalChanges = useMemo(
@@ -372,6 +373,9 @@ export function TaskFolderUnifiedSourceControl({
             <TaskFolderRepoCard
               key={`${route.worktreeId}:${focusedRepo.rootPath}`}
               route={route}
+              taskFolderRoot={taskFolderRoot}
+              anchorCheckoutPath={anchorCheckoutPath}
+              isMac={isMac}
               repo={focusedRepo}
               showIncludeToggle={false}
               included
@@ -388,6 +392,9 @@ export function TaskFolderUnifiedSourceControl({
                 <TaskFolderRepoCard
                   key={repo.rootPath}
                   route={route}
+                  taskFolderRoot={taskFolderRoot}
+                  anchorCheckoutPath={anchorCheckoutPath}
+                  isMac={isMac}
                   repo={repo}
                   showIncludeToggle
                   included={!excludedRoots[repo.rootPath]}

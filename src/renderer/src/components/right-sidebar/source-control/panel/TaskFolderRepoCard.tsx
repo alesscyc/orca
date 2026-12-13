@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { ChevronDown, ChevronRight, GitPullRequest, LoaderCircle } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { ChevronDown, ChevronRight, GitPullRequest } from 'lucide-react'
 import type { MultiRepoRepositoryStatus } from '../../../../../../shared/project/source-control/multi-repo-source-control-types'
 import { FileTypeIcon } from '@/components/icons/FileTypeIcon'
 import { useTranslate } from '@/i18n/use-translate'
@@ -9,13 +9,23 @@ import { STATUS_COLORS } from '@/lib/source-control/paths/git-path-decoration'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import type { TaskFolderSourceControlRoute } from '@/runtime/source-control/git/runtime-task-folder-client'
+import { useSourceControlRowOpening } from '../listing/use-row-opening'
+import { getSourceControlRowHighlightClass } from '../listing/row-layout'
 import {
-  getTaskFolderMemberDiff,
-  type TaskFolderSourceControlRoute
-} from '@/runtime/source-control/git/runtime-task-folder-client'
+  toPermanentSourceControlRowOpenEvent,
+  toSourceControlRowOpenEvent
+} from '../listing/split-open'
+import { taskFolderMemberEntries } from './task-folder-member-entries'
+
+const NO_BRANCH_ROW_KEYS: readonly string[] = []
 
 type TaskFolderRepoCardProps = {
   route: TaskFolderSourceControlRoute
+  taskFolderRoot: string
+  /** The repo-backed workspace's own checkout, or '' for a folder-backed Task Folder. */
+  anchorCheckoutPath: string
+  isMac: boolean
   repo: MultiRepoRepositoryStatus
   showIncludeToggle: boolean
   included: boolean
@@ -23,19 +33,6 @@ type TaskFolderRepoCardProps = {
   defaultExpanded: boolean
   pushDisabled: boolean
   onPushAndPr: () => void
-}
-
-function diffLineClass(line: string): string {
-  if (line.startsWith('+++') || line.startsWith('---') || line.startsWith('@@')) {
-    return 'text-muted-foreground/80'
-  }
-  if (line.startsWith('+')) {
-    return 'bg-status-success-background text-status-success'
-  }
-  if (line.startsWith('-')) {
-    return 'bg-destructive/10 text-destructive'
-  }
-  return 'text-muted-foreground'
 }
 
 function statusDecorationColor(statusChar: string): string {
@@ -56,6 +53,9 @@ function statusDecorationColor(statusChar: string): string {
 
 export function TaskFolderRepoCard({
   route,
+  taskFolderRoot,
+  anchorCheckoutPath,
+  isMac,
   repo,
   showIncludeToggle,
   included,
@@ -66,49 +66,21 @@ export function TaskFolderRepoCard({
 }: TaskFolderRepoCardProps): React.JSX.Element {
   const t = useTranslate()
   const [expandedOverride, setExpandedOverride] = useState<boolean | null>(null)
-  const [openFilePath, setOpenFilePath] = useState<string | null>(null)
-  const [diffByPath, setDiffByPath] = useState<Record<string, string>>({})
-  const [loadingDiffPath, setLoadingDiffPath] = useState<string | null>(null)
-  const diffRequestSeqRef = useRef(0)
-
   const isExpanded = expandedOverride ?? defaultExpanded
-
-  const handleToggleFileDiff = (filePath: string, untracked: boolean): void => {
-    if (openFilePath === filePath) {
-      setOpenFilePath(null)
-      return
-    }
-    const seq = ++diffRequestSeqRef.current
-    setOpenFilePath(filePath)
-    setLoadingDiffPath(filePath)
-    void getTaskFolderMemberDiff(route, {
-      memberRootPath: repo.rootPath,
-      filePath,
-      untracked
-    }).then(
-      (res) => {
-        if (diffRequestSeqRef.current !== seq) {
-          return
-        }
-        setDiffByPath((prev) => ({
-          ...prev,
-          [filePath]:
-            res.diff.trim() || t('sourceControl.multiRepo.emptyDiff', 'No textual diff available')
-        }))
-        setLoadingDiffPath(null)
-      },
-      (error) => {
-        if (diffRequestSeqRef.current !== seq) {
-          return
-        }
-        setDiffByPath((prev) => ({
-          ...prev,
-          [filePath]: error instanceof Error ? error.message : String(error)
-        }))
-        setLoadingDiffPath(null)
-      }
-    )
-  }
+  const { basePath, entries } = useMemo(
+    () => taskFolderMemberEntries({ taskFolderRoot, repo }),
+    [taskFolderRoot, repo]
+  )
+  const { activeOpenRowKeys, handleOpenDiff } = useSourceControlRowOpening({
+    isMac,
+    activeWorktreeId: route.worktreeId,
+    worktreePath: basePath,
+    visibleSelectionEntries: entries,
+    visibleBranchRowKeys: NO_BRANCH_ROW_KEYS,
+    branchSummary: null,
+    // Why: a paired host reads files relative to the anchor checkout, so Task-Folder-relative paths can't be opened for editing there.
+    addedMarkdownAsDiff: route.target.kind === 'environment' && anchorCheckoutPath !== ''
+  })
 
   return (
     <section className={cn('transition-opacity', showIncludeToggle && !included && 'opacity-50')}>
@@ -177,9 +149,9 @@ export function TaskFolderRepoCard({
             </p>
           ) : (
             <ul>
-              {repo.changes.map((change) => {
-                const isDiffOpen = openFilePath === change.path
-                const diffText = diffByPath[change.path]
+              {repo.changes.map((change, index) => {
+                const { key, entry } = entries[index]
+                const isOpenFile = activeOpenRowKeys.has(key)
                 const statusChar = change.untracked
                   ? 'U'
                   : change.staged && change.unstaged
@@ -194,10 +166,14 @@ export function TaskFolderRepoCard({
                   <li key={change.path}>
                     <button
                       type="button"
-                      onClick={() => handleToggleFileDiff(change.path, change.untracked)}
+                      data-current={isOpenFile ? 'true' : undefined}
+                      onClick={(event) => handleOpenDiff(entry, toSourceControlRowOpenEvent(event))}
+                      onDoubleClick={(event) =>
+                        handleOpenDiff(entry, toPermanentSourceControlRowOpenEvent(event))
+                      }
                       className={cn(
-                        'flex w-full items-center gap-2 px-3 py-1 text-left transition-colors hover:bg-accent/60',
-                        isDiffOpen && 'bg-accent/50'
+                        'flex w-full items-center gap-2 px-3 py-1 text-left transition-colors',
+                        getSourceControlRowHighlightClass(isOpenFile)
                       )}
                     >
                       <FileTypeIcon filePath={change.path} className="size-3.5 shrink-0" />
@@ -216,24 +192,6 @@ export function TaskFolderRepoCard({
                         {statusChar}
                       </span>
                     </button>
-                    {isDiffOpen ? (
-                      <div className="scrollbar-sleek mx-3 my-1 max-h-52 overflow-auto rounded-md border border-border/70 bg-background font-mono text-2xs leading-relaxed">
-                        {loadingDiffPath === change.path ? (
-                          <div className="flex items-center gap-1.5 px-2.5 py-2 text-muted-foreground">
-                            <LoaderCircle className="size-3 animate-spin" />
-                            {t('sourceControl.multiRepo.loadingDiff', 'Loading diff...')}
-                          </div>
-                        ) : (
-                          <pre className="py-1.5 whitespace-pre-wrap break-all">
-                            {(diffText ?? '').split('\n').map((line, idx) => (
-                              <div key={idx} className={cn('px-2.5', diffLineClass(line))}>
-                                {line || ' '}
-                              </div>
-                            ))}
-                          </pre>
-                        )}
-                      </div>
-                    ) : null}
                   </li>
                 )
               })}

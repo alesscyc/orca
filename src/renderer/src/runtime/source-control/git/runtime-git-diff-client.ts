@@ -12,6 +12,8 @@ import {
   getGitDiffEncodingOptions,
   type GitDiffEncodingOptions
 } from '../../../../../shared/git/diff/git-diff-encoding'
+import { GIT_DIFF_TASK_FOLDER_MEMBER_CAPABILITY } from '../../../../../shared/source-control/runtime/source-control-runtime-capabilities'
+import { translate } from '@/i18n/i18n'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 
 export function gitDiffEncodingFromSettings(
@@ -64,37 +66,48 @@ async function orTooLargeForConnection(read: Promise<GitDiffResult>): Promise<Gi
 export async function getRuntimeGitDiff(
   context: RuntimeGitContext,
   args: { filePath: string; staged: boolean; compareAgainstHead?: boolean; oldPath?: string },
-  options?: GitDiffReadOptions & { taskFolderWorktreeId?: string }
+  /** `taskFolderMemberRoot`: a Git member checkout of the context's Task Folder; `args` paths are then relative to it. */
+  options?: GitDiffReadOptions & { taskFolderMemberRoot?: string }
 ): Promise<GitDiffResult> {
   const target = context.target
+  const memberRoot = options?.taskFolderMemberRoot
   if (target.kind === 'local' || !context.worktreeId) {
     return orTooLargeForConnection(
       window.api.git.diff({
-        worktreePath: resolveLocalWorktreePath(context),
+        worktreePath: memberRoot ?? resolveLocalWorktreePath(context),
         filePath: args.filePath,
         staged: args.staged,
         compareAgainstHead: args.compareAgainstHead,
         ...(args.oldPath ? { oldPath: args.oldPath } : {}),
         connectionId: context.connectionId,
-        ...(options?.taskFolderWorktreeId
-          ? { taskFolderWorktreeId: options.taskFolderWorktreeId }
-          : {}),
+        ...(memberRoot && context.worktreeId ? { taskFolderWorktreeId: context.worktreeId } : {}),
         ...encodingArgs(options),
         ...localWakeArgs(context, options)
       })
     )
   }
+  const params = {
+    worktree: toRuntimeWorktreeSelector(context.worktreeId),
+    ...args,
+    ...(memberRoot ? { taskFolderMemberRoot: memberRoot } : {}),
+    ...encodingArgs(options)
+  }
   return orTooLargeForConnection(
-    callRuntimeRpc<GitDiffResult>(
-      target,
-      'git.diff',
-      {
-        worktree: toRuntimeWorktreeSelector(context.worktreeId),
-        ...args,
-        ...encodingArgs(options)
-      },
-      { timeoutMs: 15_000 }
-    )
+    callRuntimeRpc<GitDiffResult>(target, 'git.diff', undefined, {
+      timeoutMs: 15_000,
+      paramsForStatus: (status) => {
+        // An older host would drop the member root and silently diff its own checkout instead.
+        if (memberRoot && !status?.capabilities?.includes(GIT_DIFF_TASK_FOLDER_MEMBER_CAPABILITY)) {
+          throw new Error(
+            translate(
+              'sourceControl.multiRepo.memberDiffUpdateRequired',
+              'Update Orca on this host to view diffs of this Task Folder repository.'
+            )
+          )
+        }
+        return params
+      }
+    })
   )
 }
 
