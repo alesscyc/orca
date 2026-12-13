@@ -1,6 +1,7 @@
 import { isGitHistoryRefName } from '../../git/history/git-history-revisions'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { isValidGitBlameRev } from '../../git/blame/git-blame-rev'
 import { OptionalGitAdmissionTier } from './git-admission-tier-params'
 import { CONFLICT_RESOLUTIONS } from '../../source-control/listing/source-control-entry-actions'
 import { GIT_DIFF_ENCODINGS } from '../../git/diff/git-diff-encoding'
@@ -80,10 +81,11 @@ export const GitDiff = lazyZodSchema(() =>
   })
 )
 
-// Hosts that predate knownHeadOid ignore it and resend the full blame.
+// Hosts that predate knownHeadOid ignore it and resend the full blame; `rev` needs git.blame.rev.v1.
 export const GitBlame = lazyZodSchema(() =>
   GitFilePath.extend({
-    knownHeadOid: z.string().optional()
+    knownHeadOid: z.string().optional(),
+    rev: z.string().refine(isValidGitBlameRev, 'Invalid git blame revision').optional()
   })
 )
 

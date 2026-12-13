@@ -168,6 +168,7 @@ export type GitInspectionApi = {
     worktreePath: string
     filePath: string
     knownHeadOid?: string
+    rev?: string
     connectionId?: string
   }) => Promise<GitBlameResult>
 }

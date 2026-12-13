@@ -23,3 +23,10 @@ export type GitBlameResult =
     }
   /** `unchanged`: HEAD still matches the caller's `knownHeadOid`, so nothing is resent. */
   | { kind: 'untracked' | 'too-large' | 'unavailable' | 'unchanged' }
+
+export type GitBlameReadOptions = {
+  /** Echoed `headOid` of the caller's last result; an unmoved baseline answers `unchanged`. */
+  knownHeadOid?: string
+  /** Revision to blame at; HEAD when omitted. */
+  rev?: string
+}
