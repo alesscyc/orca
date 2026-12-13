@@ -33,19 +33,19 @@ jobs:
         include:
           - name: linux-x64
             os: ubuntu-24.04
-            build_cmd: pnpm run build:linux
+            build_cmd: pnpm run build:desktop && pnpm run ensure:electron-runtime && pnpm exec electron-builder --config config/electron-builder.config.cjs --linux AppImage deb rpm --x64 --publish never
             artifact_paths: |
               dist/*.AppImage
               dist/*.deb
               dist/*.rpm
           - name: win-x64
             os: windows-2022
-            build_cmd: pnpm run build:win
+            build_cmd: pnpm run build:desktop && pnpm run ensure:electron-runtime && pnpm exec electron-builder --config config/electron-builder.config.cjs --win --publish never
             artifact_paths: |
               dist/*.exe
           - name: mac-arm64
             os: macos-15
-            build_cmd: pnpm run build:mac
+            build_cmd: pnpm run build:desktop && pnpm run build:native && pnpm run ensure:electron-runtime && pnpm exec electron-builder --config config/electron-builder.config.cjs --mac --publish never
             artifact_paths: |
               dist/*.dmg
               dist/*.zip
