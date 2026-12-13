@@ -1,5 +1,6 @@
 import type { WorkspaceResource } from '@/lib/workspace/ownership/workspace-copy-owner'
 import type { LargeDiffRenderLimit } from '../../../../../../shared/source-control/diff/large-diff-render-limit'
+import type { DiffGitBlameSource } from '../../blame/diff-git-blame-source'
 
 export type DiffViewerProps = {
   modelKey: string
@@ -36,4 +37,6 @@ export type DiffViewerProps = {
   largeDiffSaveContentAvailable?: boolean
   /** Dispose the synthetic Monaco model pair on unmount for transient dialogs not owned by openFiles. */
   disposeModelsOnUnmount?: boolean
+  /** Status-bar blame for worktree diffs; dialogs and hosted reviews leave it unset. */
+  gitBlame?: DiffGitBlameSource | null
 }

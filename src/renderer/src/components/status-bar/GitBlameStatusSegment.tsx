@@ -65,6 +65,8 @@ export function GitBlameStatusSegment(): React.JSX.Element | null {
           type="button"
           {...STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS}
           disabled={!canOpen}
+          // Keep the editor focused, so a combined diff's blame stays published through the click.
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => void openBlamedCommit(blame, failureMessage)}
           className="inline-flex min-w-0 cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground disabled:cursor-default disabled:hover:bg-transparent"
           aria-label={t('editor.gitBlame.statusAriaLabel', 'Git blame: {{summary}}', { summary })}

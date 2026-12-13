@@ -77,11 +77,10 @@ export const GIT_DIFF_METHODS = [
     share: 'not-shared',
     params: GitBlame,
     handler: async (params, { runtime, clientKind, requestId }) => {
-      const result = await runtime.getRuntimeGitBlame(
-        params.worktree,
-        params.filePath,
-        params.knownHeadOid
-      )
+      const result = await runtime.getRuntimeGitBlame(params.worktree, params.filePath, {
+        knownHeadOid: params.knownHeadOid,
+        rev: params.rev
+      })
       const budget = remoteDiffContentBudget(clientKind, requestId)
       // The reply carries the HEAD text; past the remote reply budget it would be refused anyway.
       return result.kind === 'ready' &&

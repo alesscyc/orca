@@ -3,7 +3,10 @@ import type {
   GitCommitCompareResult,
   GitDiffResult
 } from '../../../../shared/git/diff/git-diff-compare-types'
-import type { GitBlameResult } from '../../../../shared/git/blame/git-blame-types'
+import type {
+  GitBlameReadOptions,
+  GitBlameResult
+} from '../../../../shared/git/blame/git-blame-types'
 import type { GitDiffEncodingOptions } from '../../../../shared/git/diff/git-diff-encoding'
 import { assertGitDiffWithinTransportBudget } from '../../../../shared/git/diff/git-diff-transport-budget'
 import { getBranchDiff } from '../../../git/source-control/comparisons/branch-diff'
@@ -173,13 +176,13 @@ export class RuntimeGitDiffCommands {
   async getRuntimeGitBlame(
     worktreeSelector: string,
     filePath: string,
-    knownHeadOid?: string
+    request: GitBlameReadOptions = {}
   ): Promise<GitBlameResult> {
     const target = await this.host.resolveRuntimeGitTarget(worktreeSelector)
     const relativePath = normalizeRuntimeGitRelativePath(filePath)
     // Passive, as on desktop: blame follows the cursor, never a wake.
     return readRuntimeGitUnlessWslStopped(target, () =>
-      requireRuntimeGitProvider(target).getBlame(target.worktree.path, relativePath, knownHeadOid)
+      requireRuntimeGitProvider(target).getBlame(target.worktree.path, relativePath, request)
     )
   }
 }

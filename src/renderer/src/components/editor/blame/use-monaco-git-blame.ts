@@ -4,9 +4,14 @@ import { monaco } from '@/lib/editor/monaco/monaco-setup'
 import { useAppStore } from '@/store/index'
 import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { getRuntimeGitBlame } from '@/runtime/source-control/git/runtime-git-blame-client'
-import type { GitBlameResult } from '../../../../../shared/git/blame/git-blame-types'
 import { canUseChangesModeForFile } from '../view-mode/editor-panel-file-mode'
-import { mapBufferLinesToHead, splitBlameLines, UNCOMMITTED_LINE } from './blame-line-mapping'
+import { splitBlameLines } from './blame-line-mapping'
+import {
+  keepsLoadedBlame,
+  lineBlameForModelLine,
+  type BlameLineMapping,
+  type ReadyBlame
+} from './blame-line-lookup'
 import {
   releaseFocusedLineBlame,
   getFocusedLineBlame,
@@ -17,30 +22,11 @@ import { blameHoverMarkdown, formatLineBlameSummary } from './git-blame-presenta
 import { openFileIndex } from '@/store/slices/editor/tabs/workspace-editor-files'
 import { resolveGitBlameTarget, type GitBlameTarget } from './git-blame-target'
 
-type ReadyBlame = Extract<GitBlameResult, { kind: 'ready' }>
 type LoadedBlame = { blame: ReadyBlame; headLines: string[]; target: GitBlameTarget }
 
 // The gap is part of the injected text, not a CSS margin, so the caret at the start of it stays
 // flush with the code. Non-breaking spaces never render as `renderWhitespace` dots.
 const INLINE_BLAME_GAP = '\u00a0'.repeat(5)
-
-function commitIndexForHeadLine(ranges: number[], headLine: number): number {
-  const line = headLine + 1
-  let low = 0
-  let high = ranges.length / 3 - 1
-  while (low <= high) {
-    const mid = (low + high) >> 1
-    const start = ranges[mid * 3]
-    if (line < start) {
-      high = mid - 1
-    } else if (line >= start + ranges[mid * 3 + 1]) {
-      low = mid + 1
-    } else {
-      return ranges[mid * 3 + 2]
-    }
-  }
-  return -1
-}
 
 /**
  * Blame for the cursor line: an inline annotation when enabled, and the focused-line store the
@@ -74,7 +60,7 @@ export function useMonacoGitBlame(params: {
     }
     const ownerId = ed.getId()
     const decorations = ed.createDecorationsCollection()
-    let mapping: { versionId: number; lines: Int32Array | null } | null = null
+    let mapping: BlameLineMapping | null = null
     let typing = false
     let loading = true
     let disposed = false
@@ -89,22 +75,9 @@ export function useMonacoGitBlame(params: {
       if (!loaded || !model || !position) {
         return null
       }
-      const versionId = model.getAlternativeVersionId()
-      if (mapping?.versionId !== versionId) {
-        mapping = {
-          versionId,
-          lines: mapBufferLinesToHead(loaded.headLines, model.getLinesContent())
-        }
-      }
-      const headLine = mapping.lines?.[position.lineNumber - 1]
-      if (headLine === undefined) {
-        return null
-      }
-      if (headLine === UNCOMMITTED_LINE) {
-        return { kind: 'uncommitted' }
-      }
-      const commit = loaded.blame.commits[commitIndexForHeadLine(loaded.blame.ranges, headLine)]
-      return commit ? { kind: 'commit', commit } : null
+      const found = lineBlameForModelLine(loaded, model, position.lineNumber, mapping)
+      mapping = found.mapping
+      return found.line
     }
 
     // The status bar shows blame only for the front editor tab; a terminal or browser in front keeps
@@ -213,19 +186,14 @@ export function useMonacoGitBlame(params: {
         known.target.relativePath === target.relativePath
       // Main answers `unchanged` when HEAD hasn't moved, so a focus reload resends nothing.
       const knownHeadOid = sameFile ? known.blame.headOid : undefined
-      void getRuntimeGitBlame(target.git, target.relativePath, knownHeadOid).then((result) => {
+      void getRuntimeGitBlame(target.git, target.relativePath, { knownHeadOid }).then((result) => {
         if (disposed || generation !== loads.generation) {
           return
         }
         loading = false
         const previous = loadedRef.current
         const keep =
-          sameFile &&
-          previous &&
-          (result.kind === 'unchanged' ||
-            // Only a failed focus reload keeps blame; HEAD may have moved otherwise.
-            (result.kind === 'unavailable' && reason === 'focus') ||
-            (result.kind === 'ready' && result.headOid === previous.blame.headOid))
+          sameFile && previous && keepsLoadedBlame(result, previous.blame.headOid, reason)
         if (keep) {
           loadedRef.current = { ...previous, target }
           // The target can resolve later (a child repo's worktree id), so refresh the click target.

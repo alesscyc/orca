@@ -110,8 +110,7 @@ export function createLocalGitProvider(options: LocalGitProviderOptions = {}): L
         ...diffContent,
         ...(oldPath ? { oldPath } : {})
       }),
-    getBlame: (worktreePath, filePath, knownHeadOid) =>
-      getBlame(worktreePath, filePath, base, knownHeadOid),
+    getBlame: (worktreePath, filePath, request) => getBlame(worktreePath, filePath, base, request),
     stageFile: (worktreePath, filePath) => stageFile(worktreePath, filePath, interactive),
     resolveConflict: (worktreePath, filePath, resolution) =>
       resolveConflict(worktreePath, filePath, resolution, interactive),

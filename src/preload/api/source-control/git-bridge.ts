@@ -285,6 +285,7 @@ export const gitApi = {
     worktreePath: string
     filePath: string
     knownHeadOid?: string
+    rev?: string
     connectionId?: string
   }): Promise<GitBlameResult> => ipcRenderer.invoke('git:blame', args)
 } satisfies PreloadApi['git']

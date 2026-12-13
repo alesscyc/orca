@@ -5,6 +5,7 @@ import type { GitDiffResult } from '../../../../../shared/git/diff/git-diff-comp
 import type { GitStatusEntry } from '../../../../../shared/git/status/git-status-types'
 import { ConflictBanner } from '../conflict-review/ConflictComponents'
 import { getDiffContentSignature } from '../diff/sections/diff-content-signature'
+import { diffGitBlameSourceForTab } from '../blame/diff-git-blame-source'
 import { useTranslate } from '@/i18n/use-translate'
 
 const DiffViewer = lazy(() => import('../diff/monaco-view/DiffViewer'))
@@ -99,6 +100,7 @@ export function ChangesModeView({
           noteSource={activeFile}
           onContentChange={onContentChange}
           onSave={onSave}
+          gitBlame={diffGitBlameSourceForTab(activeFile)}
         />
       </div>
     </div>

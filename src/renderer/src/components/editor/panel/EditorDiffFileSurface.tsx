@@ -3,6 +3,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import type { GitDiffResult } from '../../../../../shared/git/diff/git-diff-compare-types'
 import { getDiffContentSignature } from '../diff/sections/diff-content-signature'
+import { diffGitBlameSourceForTab } from '../blame/diff-git-blame-source'
 import { DiffViewer, ImageDiffViewer, MarkdownPreview } from '../editor-lazy-views'
 import { ExternalFileChangeBanner } from '../external-changes/ExternalFileChangeBanner'
 import { MarkdownPreviewSizeGate } from '../markdown-preview/render-tree/MarkdownPreviewSizeGate'
@@ -170,6 +171,7 @@ export function EditorDiffFileSurface({
       noteSource={activeFile}
       onContentChange={isEditable ? onContentChange : undefined}
       onSave={isEditable ? (isMarkdown ? markdownDocuments.mdSave : onSave) : undefined}
+      gitBlame={diffGitBlameSourceForTab(activeFile)}
     />
   )
   if (activeFile.externalMutation !== 'changed') {
