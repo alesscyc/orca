@@ -43,12 +43,6 @@ jobs:
             build_cmd: pnpm run build:desktop && pnpm run ensure:electron-runtime && pnpm exec electron-builder --config config/electron-builder.config.cjs --win --publish never
             artifact_paths: |
               dist/*.exe
-          - name: mac-arm64
-            os: macos-15
-            build_cmd: pnpm run build:desktop && pnpm run build:native && pnpm run ensure:electron-runtime && pnpm exec electron-builder --config config/electron-builder.config.cjs --mac dmg:arm64 zip:arm64 --publish never
-            artifact_paths: |
-              dist/*.dmg
-              dist/*.zip
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
