@@ -39,73 +39,33 @@ it('returns a materialized Task Folder as recorded', () => {
   ).toEqual({ taskFolderRoot: '/tasks/t1', members })
 })
 
-it('derives a folder-rooted project root workspace from nested and linked Git members', () => {
-  const target = resolveEffectiveTaskFolderTarget({
-    workspace: { path: '/work/app', isMainWorktree: true },
-    repo: { id: 'anchor', path: '/work/app', kind: 'folder', displayName: 'app' },
-    project: {
-      members: [
-        gitMember('api', { sourcePath: '/work/app/api', sourceHostId: 'local' }),
-        gitMember('shared', { repoId: 'shared-repo', displayName: 'shared' }),
-        gitMember('remote-only', { sourcePath: '/elsewhere', sourceHostId: 'ssh:box' }),
-        gitMember('unbound', { sourcePath: '/unbound' }),
-        gitMember('unregistered', { repoId: 'missing-repo' })
-      ]
-    },
-    repos: [
-      { id: 'shared-repo', path: '/libs/shared' },
-      { id: 'shared-repo', path: '/remote/shared', executionHostId: 'runtime:env' }
-    ]
-  })
-  expect(target).toEqual({
-    taskFolderRoot: '/work/app',
-    members: [
-      {
-        memberId: 'anchor',
-        displayName: 'app',
-        kind: 'folder',
-        sourcePath: '/work/app',
-        checkoutPath: '/work/app',
-        relativePath: ''
+it('returns null for project root workspaces without a materialized Task Folder', () => {
+  expect(
+    resolveEffectiveTaskFolderTarget({
+      workspace: { path: '/work/app', isMainWorktree: true },
+      repo: { id: 'anchor', path: '/work/app', kind: 'folder', displayName: 'app' },
+      project: {
+        members: [
+          gitMember('api', { sourcePath: '/work/app/api', sourceHostId: 'local' }),
+          gitMember('shared', { repoId: 'shared-repo', displayName: 'shared' })
+        ]
       },
-      {
-        memberId: 'api',
-        displayName: 'api',
-        kind: 'git',
-        sourcePath: '/work/app/api',
-        checkoutPath: '/work/app/api',
-        relativePath: 'api'
+      repos: [{ id: 'shared-repo', path: '/libs/shared' }]
+    })
+  ).toBeNull()
+  expect(
+    resolveEffectiveTaskFolderTarget({
+      workspace: { path: 'C:/code/web', isMainWorktree: true },
+      repo: { id: 'web-repo', path: 'C:\\code\\web', kind: 'git' },
+      project: {
+        members: [
+          gitMember('web', { repoId: 'web-repo' }),
+          gitMember('api', { sourcePath: 'C:\\code\\api', sourceHostId: 'local' })
+        ]
       },
-      {
-        memberId: 'shared',
-        displayName: 'shared',
-        kind: 'git',
-        sourcePath: '/libs/shared',
-        checkoutPath: '/libs/shared',
-        relativePath: 'shared',
-        repoId: 'shared-repo'
-      }
-    ]
-  })
-})
-
-it('derives a git-rooted root workspace with the anchor member at the workspace checkout', () => {
-  const target = resolveEffectiveTaskFolderTarget({
-    workspace: { path: 'C:/code/web', isMainWorktree: true },
-    repo: { id: 'web-repo', path: 'C:\\code\\web', kind: 'git' },
-    project: {
-      members: [
-        gitMember('web', { repoId: 'web-repo' }),
-        gitMember('api', { sourcePath: 'C:\\code\\api', sourceHostId: 'local' })
-      ]
-    },
-    repos: [{ id: 'web-repo', path: 'C:\\code\\web' }]
-  })
-  expect(target?.taskFolderRoot).toBe('C:/code/web')
-  expect(target?.members.map((m) => [m.memberId, m.checkoutPath, m.relativePath])).toEqual([
-    ['web', 'C:/code/web', ''],
-    ['api', 'C:\\code\\api', 'api']
-  ])
+      repos: [{ id: 'web-repo', path: 'C:\\code\\web' }]
+    })
+  ).toBeNull()
 })
 
 it('does not qualify single-repo, plain-folder, or non-root workspaces', () => {
