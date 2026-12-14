@@ -13,6 +13,7 @@ import {
   type GitPushTargetResolution
 } from '../../../shared/git/remotes/git-push-target-resolution'
 import * as gitExecFileModule from '../command-runner/git-exec-file'
+import { collectMultiRepoWorkspaceStatus } from '../../runtime/workspaces/source-control/multi-repo-status-aggregator'
 import { pushCompanionMember } from '../../runtime/workspaces/task-folder/project-worktree-companion-actions'
 import { gitPush } from './remote'
 import { partialRuntimeStore } from '../../runtime/construction/test-context/runtime-store-partial-fixture'
@@ -111,8 +112,10 @@ describe('Push target guard for branches tracking upstream/base remotes (real Gi
     const setRemoteHead = (remote: string, branch: string): void => {
       gitIn(join(root, `${remote}.git`), 'symbolic-ref', 'HEAD', `refs/heads/${branch}`)
     }
-    const pushCompanion = () =>
-      pushCompanionMember({
+    const pushCompanion = async () => {
+      const { repositories } = await collectMultiRepoWorkspaceStatus({ workspaceRoot: repoPath })
+      return pushCompanionMember({
+        expectedStatus: repositories[0]?.statusToken,
         store: partialRuntimeStore({
           getRepos: () => [
             { id: 'repo', path: repoPath, displayName: 'repo', badgeColor: 'blue', addedAt: 1 }
@@ -144,6 +147,7 @@ describe('Push target guard for branches tracking upstream/base remotes (real Gi
         worktreeId: 'wt-1',
         memberRootPath: repoPath
       })
+    }
     return {
       repoPath,
       git,

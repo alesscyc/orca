@@ -206,7 +206,12 @@ export function SourceControlPanelReady(props: SourceControlPanelReadyProps) {
           />
           {taskFolderRoute && multiRepoTarget ? (
             <TaskFolderUnifiedSourceControl
-              key={props.activeWorktree.id}
+              key={JSON.stringify([
+                taskFolderRoute.hostId,
+                props.activeWorktree.id,
+                props.activeWorktree.taskFolderId
+              ])}
+              taskFolderId={props.activeWorktree.taskFolderId}
               route={taskFolderRoute}
               taskFolderRoot={multiRepoTarget.taskFolderRoot}
               members={multiRepoTarget.members}

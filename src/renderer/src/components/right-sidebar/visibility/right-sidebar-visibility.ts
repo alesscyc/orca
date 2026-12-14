@@ -4,6 +4,7 @@ import { effectiveTaskFolderTargetFromState } from '@/store/projects/effective-t
 import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/worktree-creation-surface'
 
 type ActiveView = AppState['activeView']
 
@@ -42,6 +43,14 @@ export function showsFloatingRightSidebarToggle(layout: {
     (layout.workspaceChromeActive || layout.creationLayoutActive) &&
     !layout.rightSidebarOpen &&
     canShowRightSidebarForView(layout.activeView)
+  )
+}
+
+/** Whether the open sidebar's shown tab can be read: creation publishes none, so only one published before it counts there. */
+export function selectRightSidebarPanelsShown(state: AppState): boolean {
+  return (
+    state.rightSidebarOpen &&
+    !(selectWorktreeCreationSurfaceShown(state) && state.rightSidebarEffectiveTab === null)
   )
 }
 

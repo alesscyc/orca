@@ -18,11 +18,8 @@ export function FolderWorkspaceNestedReposSection({
   folderWorkspace,
   refreshTick
 }: FolderWorkspaceNestedReposSectionProps): React.JSX.Element | null {
-  const t = useTranslate()
   const [snapshot, setSnapshot] = useState<MultiRepoWorkspaceStatusSnapshot | null>(null)
-  const [collapsedByRoot, setCollapsedByRoot] = useState<Record<string, boolean>>({})
   const workspaceId = folderWorkspaceKey(folderWorkspace.id)
-  const isMac = useMemo(() => navigator.userAgent.includes('Mac'), [])
 
   const isLocalFolder =
     !folderWorkspace.connectionId &&
@@ -56,6 +53,19 @@ export function FolderWorkspaceNestedReposSection({
     return null
   }
 
+  return <RepositoryStatusList snapshot={snapshot} workspaceId={workspaceId} />
+}
+
+export function RepositoryStatusList({
+  snapshot,
+  workspaceId
+}: {
+  snapshot: MultiRepoWorkspaceStatusSnapshot
+  workspaceId?: string
+}): React.JSX.Element {
+  const t = useTranslate()
+  const [collapsedByRoot, setCollapsedByRoot] = useState<Record<string, boolean>>({})
+  const isMac = useMemo(() => navigator.userAgent.includes('Mac'), [])
   return (
     <div className="space-y-2">
       <div className="px-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -72,6 +82,7 @@ export function FolderWorkspaceNestedReposSection({
           >
             <div className="flex items-center gap-1 pr-2 hover:bg-accent">
               <button
+                aria-expanded={!isCollapsed}
                 type="button"
                 onClick={() =>
                   setCollapsedByRoot((prev) => ({ ...prev, [repo.rootPath]: !isCollapsed }))
@@ -91,15 +102,19 @@ export function FolderWorkspaceNestedReposSection({
                   </span>
                 ) : null}
               </button>
-              <RepoGitGraphButton
-                worktreeId={workspaceId}
-                member={{ rootPath: repo.rootPath, displayName: repo.displayName }}
-                placementWorkspaceId={workspaceId}
-                repoError={repo.error}
-                isMac={isMac}
-              />
+              {workspaceId ? (
+                <RepoGitGraphButton
+                  worktreeId={workspaceId}
+                  member={{ rootPath: repo.rootPath, displayName: repo.displayName }}
+                  placementWorkspaceId={workspaceId}
+                  repoError={repo.error}
+                  isMac={isMac}
+                />
+              ) : null}
               <Badge variant="secondary" className="shrink-0">
-                {repo.changes.length}
+                {repo.error
+                  ? t('sourceControl.multiRepo.unavailable', 'Unavailable')
+                  : repo.changes.length}
               </Badge>
             </div>
             {!isCollapsed ? (

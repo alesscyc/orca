@@ -1,3 +1,5 @@
+import { useOriginalFolderProject } from '../../folder-workspaces/use-original-folder-project'
+import { OriginalFolderOverview } from '../../folder-workspaces/OriginalFolderOverview'
 import { memo } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
@@ -12,6 +14,7 @@ export const SourceControlPanel = memo(function SourceControlPanel() {
   useUiLanguageRevision()
   const model = useSourceControlPanelModel()
   const { activeRepo, activeWorktree, isFolder, worktreePath } = model
+  const originalProject = useOriginalFolderProject(activeRepo, activeWorktree)
   const effectiveTarget = useEffectiveTaskFolderTarget(activeWorktree)
   const multiRepoTarget = isFolder ? effectiveTarget : null
   const taskFolderRoute = useTaskFolderSourceControlRoute(
@@ -31,11 +34,21 @@ export const SourceControlPanel = memo(function SourceControlPanel() {
     )
   }
   if (isFolder) {
+    if (originalProject) {
+      return (
+        <OriginalFolderOverview
+          key={activeWorktree.id}
+          repo={activeRepo}
+          project={originalProject}
+        />
+      )
+    }
     if (taskFolderRoute && multiRepoTarget) {
       return (
         <div className="flex h-full flex-col overflow-auto scrollbar-sleek">
           <TaskFolderUnifiedSourceControl
-            key={activeWorktree.id}
+            key={`${activeWorktree.hostId}:${activeWorktree.id}:${activeWorktree.taskFolderId}`}
+            taskFolderId={activeWorktree.taskFolderId}
             route={taskFolderRoute}
             taskFolderRoot={multiRepoTarget.taskFolderRoot}
             members={multiRepoTarget.members}

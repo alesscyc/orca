@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { collectMultiRepoWorkspaceStatus } from '../../../../workspaces/source-control/multi-repo-status-aggregator'
 import type { RpcContext } from '../../../core'
 import { GIT_TASK_FOLDER_METHODS } from './git-task-folder-methods'
 import { OrcaRuntimeService } from '../../../../orca-runtime'
@@ -78,6 +79,11 @@ describe('Task Folder Source Control RPCs', () => {
     return { runtime, memberPath }
   }
 
+  async function readStatusToken(memberPath: string) {
+    const { repositories } = await collectMultiRepoWorkspaceStatus({ workspaceRoot: memberPath })
+    return repositories[0]?.statusToken
+  }
+
   it("reads the Task Folder's member repositories from this host's own metadata", async () => {
     const { runtime, memberPath } = await setup('local')
 
@@ -101,7 +107,8 @@ describe('Task Folder Source Control RPCs', () => {
       {
         worktree: 'id:folder::task',
         memberRootPath: memberPath,
-        message: 'add new'
+        message: 'add new',
+        expectedStatus: await readStatusToken(memberPath)
       },
       runtime
     )
@@ -120,7 +127,11 @@ describe('Task Folder Source Control RPCs', () => {
 
     const result = await callMethod(
       'git.taskFolderPushMember',
-      { worktree: 'id:folder::task', memberRootPath: memberPath },
+      {
+        worktree: 'id:folder::task',
+        memberRootPath: memberPath,
+        expectedStatus: await readStatusToken(memberPath)
+      },
       runtime
     )
 
