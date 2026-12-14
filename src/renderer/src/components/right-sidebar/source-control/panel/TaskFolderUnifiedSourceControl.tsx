@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { normalizeRuntimePathForComparison } from '../../../../../../shared/file-access/cross-platform-path'
 import { toast } from 'sonner'
 import type { TaskFolderMemberCheckout } from '../../../../../../shared/project/task-folder/task-folder-types'
 import { openSystemHttpLink } from '@/lib/browser/navigation/http-link-routing'
@@ -265,7 +266,9 @@ export function TaskFolderUnifiedSourceControl({
 
       {failure ? <TaskFolderStatusError route={route} failure={failure} /> : null}
 
-      {selectedRepoRoot === anchorCheckoutPath ? (
+      {anchorCheckoutPath !== '' &&
+      normalizeRuntimePathForComparison(selectedRepoRoot) ===
+        normalizeRuntimePathForComparison(anchorCheckoutPath) ? (
         anchorContent
       ) : (
         <div className="flex flex-1 flex-col">
@@ -373,7 +376,6 @@ export function TaskFolderUnifiedSourceControl({
               key={`${route.worktreeId}:${focusedRepo.rootPath}`}
               route={route}
               taskFolderRoot={taskFolderRoot}
-              anchorCheckoutPath={anchorCheckoutPath}
               isMac={isMac}
               repo={focusedRepo}
               showIncludeToggle={false}
@@ -392,7 +394,6 @@ export function TaskFolderUnifiedSourceControl({
                   key={repo.rootPath}
                   route={route}
                   taskFolderRoot={taskFolderRoot}
-                  anchorCheckoutPath={anchorCheckoutPath}
                   isMac={isMac}
                   repo={repo}
                   showIncludeToggle

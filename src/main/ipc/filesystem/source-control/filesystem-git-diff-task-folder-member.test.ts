@@ -53,6 +53,9 @@ it('diffs a Task Folder member checkout only for the workspace that records it',
   }
   const store = {
     getRepos: () => [],
+    getSettings: () => ({ workspaceDir: '' }),
+    // The recorded Task Folder root is what authorizes its member checkouts.
+    getAllWorktreeMeta: () => ({ 'task-ws': meta }),
     getWorktreeMetaForHost: (worktreeId: string) => (worktreeId === 'task-ws' ? meta : undefined)
   }
   const handlers = new Map<string, IpcHandleListener>()

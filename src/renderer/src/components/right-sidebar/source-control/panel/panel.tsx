@@ -5,18 +5,17 @@ import { SourceControlPanelReady } from './panel-ready'
 import { TaskFolderUnifiedSourceControl } from './TaskFolderUnifiedSourceControl'
 import { useSourceControlPanelModel } from './use-panel-model'
 import { useTaskFolderSourceControlRoute } from './use-task-folder-source-control-route'
+import { useEffectiveTaskFolderTarget } from '@/store/projects/use-effective-task-folder-target'
 
 export const SourceControlPanel = memo(function SourceControlPanel() {
   const t = useTranslate()
   useUiLanguageRevision()
   const model = useSourceControlPanelModel()
   const { activeRepo, activeWorktree, isFolder, worktreePath } = model
-  const hasMultiRepoMembers =
-    isFolder &&
-    Boolean(activeWorktree?.taskFolderRoot) &&
-    (activeWorktree?.taskFolderMembers?.some((member) => member.kind === 'git') ?? false)
+  const effectiveTarget = useEffectiveTaskFolderTarget(activeWorktree)
+  const multiRepoTarget = isFolder ? effectiveTarget : null
   const taskFolderRoute = useTaskFolderSourceControlRoute(
-    activeWorktree && hasMultiRepoMembers
+    activeWorktree && multiRepoTarget
       ? { worktreeId: activeWorktree.id, hostId: activeWorktree.hostId }
       : null
   )
@@ -32,14 +31,14 @@ export const SourceControlPanel = memo(function SourceControlPanel() {
     )
   }
   if (isFolder) {
-    if (taskFolderRoute && activeWorktree.taskFolderRoot) {
+    if (taskFolderRoute && multiRepoTarget) {
       return (
         <div className="flex h-full flex-col overflow-auto scrollbar-sleek">
           <TaskFolderUnifiedSourceControl
             key={activeWorktree.id}
             route={taskFolderRoute}
-            taskFolderRoot={activeWorktree.taskFolderRoot}
-            members={activeWorktree.taskFolderMembers ?? []}
+            taskFolderRoot={multiRepoTarget.taskFolderRoot}
+            members={multiRepoTarget.members}
             anchorCheckoutPath=""
             anchorContent={null}
           />
@@ -63,6 +62,7 @@ export const SourceControlPanel = memo(function SourceControlPanel() {
       currentWorktreeId={activeWorktree.id}
       model={model}
       worktreePath={worktreePath}
+      multiRepoTarget={effectiveTarget}
     />
   )
 })

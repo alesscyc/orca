@@ -23,8 +23,6 @@ const NO_BRANCH_ROW_KEYS: readonly string[] = []
 type TaskFolderRepoCardProps = {
   route: TaskFolderSourceControlRoute
   taskFolderRoot: string
-  /** The repo-backed workspace's own checkout, or '' for a folder-backed Task Folder. */
-  anchorCheckoutPath: string
   isMac: boolean
   repo: MultiRepoRepositoryStatus
   showIncludeToggle: boolean
@@ -54,7 +52,6 @@ function statusDecorationColor(statusChar: string): string {
 export function TaskFolderRepoCard({
   route,
   taskFolderRoot,
-  anchorCheckoutPath,
   isMac,
   repo,
   showIncludeToggle,
@@ -78,8 +75,8 @@ export function TaskFolderRepoCard({
     visibleSelectionEntries: entries,
     visibleBranchRowKeys: NO_BRANCH_ROW_KEYS,
     branchSummary: null,
-    // Why: a paired host reads files relative to the anchor checkout, so Task-Folder-relative paths can't be opened for editing there.
-    addedMarkdownAsDiff: route.target.kind === 'environment' && anchorCheckoutPath !== ''
+    // Why: member paths sit outside the workspace checkout, so an added Markdown file opens as a diff, not for editing.
+    addedMarkdownAsDiff: true
   })
 
   return (

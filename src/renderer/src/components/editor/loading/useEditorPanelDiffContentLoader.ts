@@ -26,6 +26,7 @@ import {
   gitDiffEncodingKey
 } from '../../../../../shared/git/diff/git-diff-encoding'
 import { resolveTaskFolderTabGitPaths } from '../../../../../shared/project/task-folder/task-folder-git-member-path'
+import { effectiveTaskFolderTargetFromState } from '@/store/projects/effective-task-folder-target'
 import {
   LOCAL_EXECUTION_HOST_ID,
   toRuntimeExecutionHostId
@@ -119,8 +120,20 @@ export function useEditorPanelDiffContentLoader({
                 ? toRuntimeExecutionHostId(fileTarget.environmentId)
                 : LOCAL_EXECUTION_HOST_ID
             )
-            const taskFolderGitPaths = taskFolderWorkspace
-              ? resolveTaskFolderTabGitPaths(taskFolderWorkspace, {
+            const taskFolderTarget = taskFolderWorkspace?.taskFolderRoot
+              ? null
+              : effectiveTaskFolderTargetFromState(state, taskFolderWorkspace)
+            // A multi-repo project's root workspace holds its members without recording them.
+            const gitPathsWorkspace =
+              taskFolderWorkspace && taskFolderTarget
+                ? {
+                    path: taskFolderWorkspace.path,
+                    taskFolderRoot: taskFolderTarget.taskFolderRoot,
+                    taskFolderMembers: taskFolderTarget.members
+                  }
+                : taskFolderWorkspace
+            const taskFolderGitPaths = gitPathsWorkspace
+              ? resolveTaskFolderTabGitPaths(gitPathsWorkspace, {
                   filePath: file.filePath,
                   relativePath: file.relativePath,
                   oldPath: file.branchOldPath

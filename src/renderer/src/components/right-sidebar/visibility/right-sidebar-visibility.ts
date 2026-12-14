@@ -1,5 +1,6 @@
 import type { AppState } from '@/store/types'
 import { getIndexedRepoMap } from '@/store/repos/repository-catalog-index'
+import { effectiveTaskFolderTargetFromState } from '@/store/projects/effective-task-folder-target'
 import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
@@ -50,6 +51,8 @@ export function rightSidebarShowsPullRequestData(
     | 'activeView'
     | 'activeWorktreeId'
     | 'repos'
+    | 'projects'
+    | 'projectHostSetups'
     | 'rightSidebarOpen'
     | 'rightSidebarTab'
     | 'worktreesByRepo'
@@ -69,12 +72,11 @@ export function rightSidebarShowsPullRequestData(
   const activeRepo = activeWorktree
     ? getIndexedRepoMap(state.repos).get(activeWorktree.repoId)
     : null
-  const hasMultiRepoGitMembers =
-    Boolean(activeWorktree?.taskFolderRoot) &&
-    (activeWorktree?.taskFolderMembers?.some((member) => member.kind === 'git') ?? false)
-  if (!activeRepo || (isFolderRepo(activeRepo) && !hasMultiRepoGitMembers)) {
+  if (!activeRepo) {
     return false
   }
-
-  return true
+  // A folder project shows Git data only when it spans Git members.
+  return (
+    !isFolderRepo(activeRepo) || effectiveTaskFolderTargetFromState(state, activeWorktree) !== null
+  )
 }

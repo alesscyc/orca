@@ -3,7 +3,11 @@ import type { EditorGet, EditorSet } from '../types/editor-set-get'
 import type { EditorSlice } from '../types/editor-slice'
 import type { OpenFile } from '../types/open-file'
 import type { DiffSource } from '../../../../../../shared/editor/views/editor-tab-view-types'
-import { normalizeRelativePath } from '../../../../../../shared/file-access/cross-platform-path'
+import {
+  normalizeRelativePath,
+  normalizeRuntimePathForComparison
+} from '../../../../../../shared/file-access/cross-platform-path'
+import { withDiffTabFileQualifier } from '../../../../../../shared/workspace-session/workspace-session-pane-ownership'
 import { stagedRenameSource } from '../../../../../../shared/git/status/git-status-staged-rename-source'
 import { buildDiffEditorFileId, withDiffContentReloadRequest } from '../file-ids/editor-file-ids'
 import { editorOpenOwner, qualifyEditorContentId } from './editor-open-owner'
@@ -17,6 +21,26 @@ import {
   openWorkspaceEditorItem,
   removeEditorStateForReplacedPreview
 } from '../tabs/workspace-editor-item'
+
+/**
+ * Repos of one multi-repo workspace can list different files under the same relative path; the
+ * second such file gets a file-qualified id so it never takes over the first one's tab.
+ */
+function diffTabIdForFile(
+  openFiles: readonly OpenFile[],
+  pathId: string,
+  filePath: string
+): string {
+  const fileKey = normalizeRuntimePathForComparison(filePath)
+  const qualifiedId = withDiffTabFileQualifier(pathId, fileKey)
+  if (openFiles.some((file) => file.id === qualifiedId)) {
+    return qualifiedId
+  }
+  const holder = openFiles.find((file) => file.id === pathId)
+  return !holder || normalizeRuntimePathForComparison(holder.filePath) === fileKey
+    ? pathId
+    : qualifiedId
+}
 
 export function createOpenUnstagedDiff(
   set: EditorSet,
@@ -44,11 +68,12 @@ export function createOpenUnstagedDiff(
             )
           )
         }
-        const id = qualifyEditorContentId(
+        const pathId = qualifyEditorContentId(
           buildDiffEditorFileId(worktreeId, diffSource, relativePath, runtimeEnvironmentId),
           undefined,
           contentOwner.operationProvenance?.generation.route.executionHostId ?? undefined
         )
+        const id = diffTabIdForFile(s.openFiles, pathId, filePath)
         intent.register(id)
         editorItemFileId = id
         const targetGroupId =

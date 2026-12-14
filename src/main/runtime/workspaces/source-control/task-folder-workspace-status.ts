@@ -2,8 +2,12 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { MultiRepoWorkspaceStatusSnapshot } from '../../../../shared/project/source-control/multi-repo-source-control-types'
 import type { TaskFolderMemberCheckout } from '../../../../shared/project/task-folder/task-folder-types'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
-import { readWorktreeMetaForHost } from '../../../persistence/host-qualified-worktree-meta'
+import { resolveHostTaskFolderTarget } from '../task-folder/host-task-folder-target'
+import {
+  authorizedRoots,
+  canonicalRootsFor,
+  hasOwnGitMarker
+} from '../task-folder/task-folder-checkout-authorization'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import { isCanonicalPathContained } from '../task-folder/task-folder-symlink'
 import { collectMultiRepoWorkspaceStatus } from './multi-repo-status-aggregator'
@@ -24,12 +28,16 @@ export async function collectAuthorizedMultiRepoStatus(
   store: RuntimeStore,
   args: MultiRepoStatusRequest
 ): Promise<MultiRepoWorkspaceStatusSnapshot> {
-  const { getAllowedRoots } =
-    await import('../../../ipc/filesystem/access/filesystem-allowed-roots')
-  const allowedRoots = await getAllowedRoots(store)
-  const canonicalRoots = (
-    await Promise.all(allowedRoots.map((root) => fs.realpath(root).catch(() => null)))
-  ).filter((root): root is string => root !== null)
+  const target = args.worktreeId ? resolveHostTaskFolderTarget(store, args.worktreeId) : null
+  if (args.worktreeId && !target) {
+    throw new Error('Workspace metadata not found on local host')
+  }
+  const workspaceRoot = target ? target.taskFolderRoot : args.workspaceRoot
+  const members = target ? target.members : args.explicitMembers
+  const canonicalRoots = await canonicalRootsFor(await authorizedRoots(store), [
+    workspaceRoot,
+    ...(members ?? []).map((member) => member.checkoutPath)
+  ])
 
   const authorizeAsync = async (
     candidate: string,
@@ -73,9 +81,13 @@ export async function collectAuthorizedMultiRepoStatus(
         .filter((member) => member.kind === 'git')
         .map(async (member) => {
           const authorized = await authorizeAsync(member.checkoutPath, { allowMissing: true })
+          // A symlinked or missing .git would run Git in another repository; skip the member instead.
+          if (!authorized || !(await hasOwnGitMarker(member.checkoutPath))) {
+            return null
+          }
           // Preserve the caller's checkoutPath spelling so symlinked ancestors (e.g. /var -> /private/var)
           // still match WorktreeMeta.taskFolderMembers and anchorCheckoutPath in Source Control actions.
-          return authorized ? member : null
+          return member
         })
     )
     return results.filter((entry): entry is TaskFolderMemberCheckout => entry !== null)
@@ -87,15 +99,11 @@ export async function collectAuthorizedMultiRepoStatus(
     ...(args.ignoreRelativePaths ? { ignoreRelativePaths: args.ignoreRelativePaths } : {})
   }
 
-  if (args.worktreeId) {
-    const meta = readWorktreeMetaForHost(store, args.worktreeId, LOCAL_EXECUTION_HOST_ID)
-    if (!meta?.taskFolderRoot) {
-      throw new Error('Workspace metadata not found on local host')
-    }
-    await authorizeAsync(meta.taskFolderRoot)
-    const authorizedMembers = await authorizeMembers(meta.taskFolderMembers)
+  if (target) {
+    await authorizeAsync(target.taskFolderRoot, { allowSymlinkLeaf: !target.recorded })
+    const authorizedMembers = await authorizeMembers(target.members)
     return collectMultiRepoWorkspaceStatus({
-      workspaceRoot: meta.taskFolderRoot,
+      workspaceRoot: target.taskFolderRoot,
       explicitMembers: authorizedMembers,
       discoverNested: args.discoverNested,
       discoveryOptions

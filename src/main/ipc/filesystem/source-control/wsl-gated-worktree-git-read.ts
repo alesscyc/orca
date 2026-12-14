@@ -9,7 +9,11 @@ import {
   wslDistrosForPath
 } from '../../../wsl/filesystem/wsl-unc-access-gate'
 import { refreshWslMappedDriveForUserAct } from '../../../wsl/filesystem/wsl-mapped-drive-share'
-import { findCompanionGitMember } from '../../../runtime/workspaces/task-folder/project-worktree-companion-actions'
+import { findCompanionGitMember } from '../../../runtime/workspaces/task-folder/companion-git-member'
+import {
+  assertRealGitCheckout,
+  authorizedRoots
+} from '../../../runtime/workspaces/task-folder/task-folder-checkout-authorization'
 
 /**
  * Resolves a registered worktree and runs its Git read, refusing first when that would boot a
@@ -31,6 +35,9 @@ export async function readWorktreeGitUnlessWslStopped<T>(
     const member = taskFolderWorktreeId
       ? findCompanionGitMember(store, taskFolderWorktreeId, requestedPath)
       : undefined
+    if (member) {
+      await assertRealGitCheckout(member.checkoutPath, await authorizedRoots(store))
+    }
     const worktreePath = member
       ? member.checkoutPath
       : await resolveRegisteredWorktreePath(requestedPath, store)

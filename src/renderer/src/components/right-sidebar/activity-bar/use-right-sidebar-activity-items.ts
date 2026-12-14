@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useAppStore } from '@/store'
 import { useRepoById } from '@/store/repos/use-repository-catalog'
+import { useEffectiveTaskFolderTarget } from '@/store/projects/use-effective-task-folder-target'
 import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
 import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import { physicalWorkspaceOf } from '../../../../../shared/workspace/identity/person-workspace-key'
@@ -65,9 +66,7 @@ export function useRightSidebarActivityItems({
   const physicalActiveWorktreeId = activeWorktreeId ? physicalWorkspaceOf(activeWorktreeId) : null
   const activeWorkspaceScope = parseWorkspaceKey(physicalActiveWorktreeId ?? '')
   const isFolderWorkspace = activeWorkspaceScope?.type === 'folder'
-  const hasMultiRepoGitMembers =
-    Boolean(activeWorktree?.taskFolderRoot) &&
-    (activeWorktree?.taskFolderMembers?.some((member) => member.kind === 'git') ?? false)
+  const hasMultiRepoGitMembers = useEffectiveTaskFolderTarget(activeWorktree) !== null
   const isFolder =
     isFolderWorkspace || (activeRepo ? isFolderRepo(activeRepo) && !hasMultiRepoGitMembers : false)
   const bot = useBotForWorkspace(isFolderWorkspace ? physicalActiveWorktreeId : null)

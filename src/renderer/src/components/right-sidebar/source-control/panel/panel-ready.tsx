@@ -74,10 +74,9 @@ export function SourceControlPanelReady(props: SourceControlPanelReadyProps) {
   // A folder card's Graph opens in the folder workspace that shows the card.
   const placementWorkspaceId = scope?.placementWorkspaceId
   const { activeWorktree } = props
+  const { multiRepoTarget } = props
   const taskFolderRoute = useTaskFolderSourceControlRoute(
-    activeWorktree.taskFolderRoot && (activeWorktree.taskFolderMembers?.length ?? 0) > 1
-      ? { worktreeId: activeWorktree.id, hostId: activeWorktree.hostId }
-      : null
+    multiRepoTarget ? { worktreeId: activeWorktree.id, hostId: activeWorktree.hostId } : null
   )
   const openGraph = (event?: SourceControlRowOpenEvent): void => {
     void openGitGraph(
@@ -205,12 +204,12 @@ export function SourceControlPanelReady(props: SourceControlPanelReadyProps) {
             projectId={props.activeWorktree.projectId}
             hostId={props.activeWorktree.hostId}
           />
-          {taskFolderRoute && props.activeWorktree.taskFolderRoot ? (
+          {taskFolderRoute && multiRepoTarget ? (
             <TaskFolderUnifiedSourceControl
               key={props.activeWorktree.id}
               route={taskFolderRoute}
-              taskFolderRoot={props.activeWorktree.taskFolderRoot}
-              members={props.activeWorktree.taskFolderMembers ?? []}
+              taskFolderRoot={multiRepoTarget.taskFolderRoot}
+              members={multiRepoTarget.members}
               anchorCheckoutPath={worktreePath}
               anchorContent={
                 <SourceControlPanelContent {...props} fileListHeader={fileListHeader} />

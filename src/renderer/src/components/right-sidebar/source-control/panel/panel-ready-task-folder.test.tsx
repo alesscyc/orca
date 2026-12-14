@@ -54,6 +54,7 @@ const props = {
   activeWorktree,
   currentWorktreeId: activeWorktree.id,
   worktreePath: activeWorktree.path,
+  multiRepoTarget: { taskFolderRoot: ROOT, members: activeWorktree.taskFolderMembers },
   model: { selectedKeys: new Set(), filterQuery: '', diffCommentCount: 0, scope: null }
 } as unknown as SourceControlPanelReadyProps
 

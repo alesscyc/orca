@@ -1,7 +1,8 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { isPathInsideOrEqual } from '../../../../shared/file-access/cross-platform-path'
-import { findGitMemberAtRoot } from '../../workspaces/task-folder/project-worktree-companion-actions'
+import { findGitMemberAtRoot } from '../../workspaces/task-folder/companion-git-member'
+import { assertRealGitCheckout } from '../../workspaces/task-folder/task-folder-checkout-authorization'
 import type {
   GitBranchCompareResult,
   GitCommitCompareResult,
@@ -25,16 +26,22 @@ import {
   type RuntimeGitTarget
 } from './runtime-git-command-target'
 
-// Why: only a member this host recorded may be read, and no symlink may lead the read out of it.
-async function recordedTaskFolderGitMemberRoot(
+// Why: only a member this host recorded or its project configures may be read, and no symlink may lead the read out of it.
+async function effectiveTaskFolderGitMemberRoot(
+  host: RuntimeGitCommandHost,
   target: RuntimeGitTarget,
   memberRoot: string,
   relativePaths: readonly string[]
 ): Promise<string> {
-  const member = findGitMemberAtRoot(target.worktree.taskFolderMembers, memberRoot)
+  const members = target.worktree.taskFolderRoot
+    ? target.worktree.taskFolderMembers
+    : host.resolveTaskFolderTarget?.(target.worktree.id)?.members
+  const member = findGitMemberAtRoot(members, memberRoot)
   if (!member) {
     throw new Error('Access denied: not a Git member of this Task Folder')
   }
+  // No roots means nothing is authorized: a host must say where its checkouts may live.
+  await assertRealGitCheckout(member.checkoutPath, (await host.getAuthorizedRoots?.()) ?? [])
   const realRoot = await fs.realpath(member.checkoutPath)
   if (target.worktree.taskFolderRoot) {
     const realTaskFolderRoot = await fs.realpath(target.worktree.taskFolderRoot)
@@ -88,7 +95,8 @@ export class RuntimeGitDiffCommands {
     const gitRoot =
       taskFolderMemberRoot === undefined
         ? target.worktree.path
-        : await recordedTaskFolderGitMemberRoot(
+        : await effectiveTaskFolderGitMemberRoot(
+            this.host,
             target,
             taskFolderMemberRoot,
             oldRelativePath ? [relativePath, oldRelativePath] : [relativePath]

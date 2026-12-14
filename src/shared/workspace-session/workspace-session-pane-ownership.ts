@@ -84,11 +84,18 @@ const SINGLE_FILE_DIFF_SOURCES: ReadonlySet<string> = new Set(['staged', 'unstag
 
 /** A staged or unstaged single-file diff id's parts, from either form `diffEditorFileId` mints; null
  *  for any other id (branch and commit diffs, owner-qualified ids), which no owner rewrite may touch. */
+const DIFF_TAB_FILE_QUALIFIER = '::file::'
+
+/** A diff id told apart from another file's tab at the same relative path; owner rewrites skip it. */
+export function withDiffTabFileQualifier(diffId: string, fileKey: string): string {
+  return `${diffId}${DIFF_TAB_FILE_QUALIFIER}${encodeURIComponent(fileKey)}`
+}
+
 export function parseDiffEditorFileId(
   fileId: string,
   worktreeId: string
 ): { diffSource: string; relativePath: string } | null {
-  if (fileId.includes('::owner::')) {
+  if (fileId.includes('::owner::') || fileId.includes(DIFF_TAB_FILE_QUALIFIER)) {
     return null
   }
   const legacy = `${worktreeId}::diff::`

@@ -4,7 +4,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import type { WorktreeMeta } from '../../../../shared/worktree/meta-types'
-import { getCompanionFileDiff, pushCompanionMember } from './project-worktree-companion-actions'
+import { partialRuntimeStore } from '../../construction/test-context/runtime-store-partial-fixture'
+import {
+  commitCompanionMember,
+  getCompanionFileDiff,
+  pushCompanionMember
+} from './project-worktree-companion-actions'
 
 const tempDirs: string[] = []
 
@@ -25,7 +30,7 @@ function gitOutput(cwd: string, ...args: string[]): string {
   return execFileSync('git', args, { cwd, encoding: 'utf8' })
 }
 
-function companionStore(root: string) {
+function companionStore(root: string, checkoutPath = root) {
   const meta: WorktreeMeta = {
     displayName: 'task',
     comment: '',
@@ -37,20 +42,23 @@ function companionStore(root: string) {
     linkedPR: null,
     linkedLinearIssue: null,
     lastActivityAt: 1,
+    taskFolderRoot: root,
     taskFolderMembers: [
       {
         memberId: 'web',
         displayName: 'web',
         kind: 'git',
-        sourcePath: root,
-        checkoutPath: root,
+        sourcePath: checkoutPath,
+        checkoutPath,
         relativePath: 'web'
       }
     ]
   }
-  return {
-    getWorktreeMetaForHost: (worktreeId: string) => (worktreeId === 'task-ws' ? meta : undefined)
-  }
+  const repo = { id: 'web', path: root, displayName: 'web', badgeColor: 'blue', addedAt: 1 }
+  return partialRuntimeStore({
+    getRepos: () => [repo],
+    getWorktreeMetaForHost: (worktreeId) => (worktreeId === 'task-ws' ? meta : undefined)
+  })
 }
 
 function diffHeaders(diff: string): string[] {
@@ -146,4 +154,44 @@ it.each([
   expect(gitOutput(root, 'rev-parse', '--symbolic-full-name', 'release@{upstream}')).toBe(
     'refs/remotes/origin/release\n'
   )
+})
+
+it('refuses a member checkout replaced by a symlink or stripped of its .git', async () => {
+  const parent = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'orca-companion-auth-')))
+  tempDirs.push(parent)
+  const task = path.join(parent, 'task')
+  const outside = path.join(parent, 'outside')
+  for (const repo of [task, outside]) {
+    git(parent, 'init', '-q', '-b', 'main', repo)
+    await fs.writeFile(path.join(repo, 'a.txt'), 'a\n')
+    git(repo, 'add', '.')
+    git(repo, 'commit', '-qm', 'init')
+    await fs.writeFile(path.join(repo, 'a.txt'), 'changed\n')
+  }
+  const member = path.join(task, 'api')
+  const commit = () =>
+    commitCompanionMember({
+      store: companionStore(task, member),
+      worktreeId: 'task-ws',
+      memberRootPath: member,
+      message: 'x'
+    })
+
+  await fs.symlink(outside, member, process.platform === 'win32' ? 'junction' : 'dir')
+  await expect(commit()).rejects.toThrow('Access denied')
+  await fs.rm(member)
+  // Without its own .git, Git would walk up and commit to the enclosing repository instead.
+  await fs.mkdir(member)
+  await expect(commit()).rejects.toThrow('Access denied')
+  await expect(
+    getCompanionFileDiff({
+      store: companionStore(task, member),
+      worktreeId: 'task-ws',
+      memberRootPath: member,
+      filePath: 'a.txt'
+    })
+  ).rejects.toThrow('Access denied')
+
+  expect(gitOutput(task, 'rev-list', '--count', 'HEAD')).toBe('1\n')
+  expect(gitOutput(outside, 'rev-list', '--count', 'HEAD')).toBe('1\n')
 })

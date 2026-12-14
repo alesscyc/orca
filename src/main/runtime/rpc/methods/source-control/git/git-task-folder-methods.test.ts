@@ -9,6 +9,8 @@ import { GIT_TASK_FOLDER_METHODS } from './git-task-folder-methods'
 import { OrcaRuntimeService } from '../../../../orca-runtime'
 import { partialRuntimeStore } from '../../../../construction/test-context/runtime-store-partial-fixture'
 import type { WorktreeMeta } from '../../../../../../shared/worktree/meta-types'
+import type { Project, ProjectHostSetup } from '../../../../../../shared/project/project-types'
+import type { Repo } from '../../../../../../shared/repository/repo-types'
 
 const execFileAsync = promisify(execFile)
 
@@ -191,6 +193,23 @@ describe('Task Folder Source Control RPCs', () => {
     )
   })
 
+  it('skips a member whose .git is a symlink into another repository', async () => {
+    const { runtime, memberPath } = await setup('local')
+    const outsider = await fs.mkdtemp(path.join(os.tmpdir(), 'orca-tf-outsider-'))
+    tempDirs.push(outsider)
+    await initGitRepo(outsider)
+    await fs.rm(path.join(memberPath, '.git'), { recursive: true, force: true })
+    await fs.symlink(path.join(outsider, '.git'), path.join(memberPath, '.git'))
+
+    const snapshot = await callMethod(
+      'git.taskFolderStatus',
+      { worktree: 'id:folder::task' },
+      runtime
+    )
+
+    expect(snapshot).toMatchObject({ repositories: [] })
+  })
+
   it('refuses a workspace this host only relays over SSH', async () => {
     const { runtime } = await setup('ssh:box')
 
@@ -262,6 +281,151 @@ describe('Task Folder Source Control RPCs', () => {
 
     expect(snapshot).toMatchObject({
       repositories: [{ rootPath: memberPath, changes: [{ path: 'new.txt' }] }]
+    })
+  })
+  describe("a multi-repo project's root workspace without Task Folder metadata", () => {
+    const repoRow = (id: string, repoPath: string, kind: 'git' | 'folder'): Repo => ({
+      id,
+      path: repoPath,
+      displayName: id,
+      badgeColor: 'blue',
+      addedAt: 1,
+      kind
+    })
+
+    async function rootWorkspaceSetup(anchorKind: 'git' | 'folder') {
+      const base = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'orca-tf-root-')))
+      tempDirs.push(base)
+      const anchorPath = path.join(base, 'app')
+      await (anchorKind === 'git' ? initGitRepo(anchorPath) : fs.mkdir(anchorPath))
+      // A configured member nested in the anchor, one linked from outside it, and a stray repo.
+      const nestedPath = path.join(anchorPath, 'api')
+      const linkedPath = path.join(base, 'shared')
+      const strayPath = path.join(anchorPath, 'stray')
+      for (const dir of [nestedPath, linkedPath, strayPath]) {
+        await initGitRepo(dir)
+        await fs.writeFile(path.join(dir, 'new.txt'), 'hello\n', 'utf8')
+      }
+      const anchor = repoRow('anchor', anchorPath, anchorKind)
+      const shared = repoRow('shared-repo', linkedPath, 'git')
+      const project = {
+        id: 'proj',
+        displayName: 'proj',
+        badgeColor: 'blue',
+        sourceRepoIds: ['anchor'],
+        createdAt: 1,
+        updatedAt: 1,
+        members: [
+          ...(anchorKind === 'git'
+            ? [{ id: 'app', displayName: 'app', kind: 'git' as const, repoId: 'anchor' }]
+            : []),
+          {
+            id: 'api',
+            displayName: 'api',
+            kind: 'git' as const,
+            sourcePath: nestedPath,
+            sourceHostId: 'local' as const
+          },
+          { id: 'shared', displayName: 'shared', kind: 'git' as const, repoId: 'shared-repo' }
+        ]
+      } satisfies Project
+      const hostSetup = {
+        id: 'setup',
+        projectId: 'proj',
+        hostId: 'local',
+        repoId: 'anchor',
+        path: anchorPath,
+        displayName: 'app',
+        setupState: 'ready',
+        setupMethod: 'imported-existing-folder',
+        createdAt: 1,
+        updatedAt: 1
+      } satisfies ProjectHostSetup
+      const repos = [anchor, shared]
+      const rows: Record<string, WorktreeMeta> = {}
+      const runtime = new OrcaRuntimeService(
+        partialRuntimeStore({
+          getRepos: () => repos,
+          getRepo: (id) => repos.find((repo) => repo.id === id),
+          getProjects: () => [project],
+          getProjectHostSetups: () => [hostSetup],
+          getAllWorktreeMeta: () => rows,
+          getWorktreeMeta: (id) => rows[id],
+          getWorktreeMetaForHost: (id, host) => (host === 'local' ? rows[id] : undefined),
+          setWorktreeMeta: (target, updates) =>
+            (rows[target.id] = { ...rows[target.id], ...updates })
+        })
+      )
+      return {
+        runtime,
+        worktree: `id:anchor::${anchorPath}`,
+        anchorPath,
+        nestedPath,
+        linkedPath,
+        strayPath
+      }
+    }
+
+    const rootPathsOf = (snapshot: unknown): string[] =>
+      snapshot && typeof snapshot === 'object' && 'repositories' in snapshot
+        ? (Array.isArray(snapshot.repositories) ? snapshot.repositories : [])
+            .map((repo: { rootPath: string }) => repo.rootPath)
+            .toSorted()
+        : []
+
+    it.each([
+      { anchorKind: 'folder' as const, expected: ['app/api', 'shared'] },
+      // A Git anchor is itself one of the project's repositories.
+      { anchorKind: 'git' as const, expected: ['app', 'app/api', 'shared'] }
+    ])(
+      "reads the $anchorKind-rooted project's configured members, not stray nested repos",
+      async ({ anchorKind, expected }) => {
+        const { runtime, worktree, anchorPath } = await rootWorkspaceSetup(anchorKind)
+        const base = path.dirname(anchorPath)
+
+        const snapshot: unknown = await callMethod('git.taskFolderStatus', { worktree }, runtime)
+
+        expect(rootPathsOf(snapshot).map((root) => path.relative(base, root))).toEqual(
+          expected.map((relative) => path.join(...relative.split('/')))
+        )
+      }
+    )
+
+    it('commits, diffs and pushes a linked member outside the anchor folder', async () => {
+      const { runtime, worktree, linkedPath } = await rootWorkspaceSetup('folder')
+      const origin = await fs.mkdtemp(path.join(os.tmpdir(), 'orca-tf-origin-'))
+      tempDirs.push(origin)
+      await execFileAsync('git', ['init', '--bare'], { cwd: origin })
+      await execFileAsync('git', ['remote', 'add', 'origin', origin], { cwd: linkedPath })
+      const member = { worktree, memberRootPath: linkedPath }
+
+      const diff = await callMethod(
+        'git.taskFolderMemberDiff',
+        { ...member, filePath: 'new.txt', untracked: true },
+        runtime
+      )
+      const commit = await callMethod(
+        'git.taskFolderCommitMember',
+        { ...member, message: 'add new' },
+        runtime
+      )
+      const push = await callMethod('git.taskFolderPushMember', member, runtime)
+
+      expect(diff).toMatchObject({ diff: expect.stringContaining('+hello') })
+      expect(commit).toMatchObject({ committedStagedOnly: false })
+      expect(push).toMatchObject({ branch: 'task', remote: 'origin' })
+    })
+
+    it('refuses a repo inside the anchor folder that the project does not configure', async () => {
+      const { runtime, worktree, strayPath } = await rootWorkspaceSetup('folder')
+      const target = { worktree, memberRootPath: strayPath }
+
+      await expect(
+        callMethod('git.taskFolderCommitMember', { ...target, message: 'x' }, runtime)
+      ).rejects.toThrow('not found in this workspace')
+      await expect(
+        callMethod('git.taskFolderMemberDiff', { ...target, filePath: 'new.txt' }, runtime)
+      ).rejects.toThrow('not found in this workspace')
     })
   })
 })

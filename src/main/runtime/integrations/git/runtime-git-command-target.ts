@@ -5,6 +5,7 @@ import {
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../../shared/repository/repo-types'
+import type { EffectiveTaskFolderTarget } from '../../../../shared/project/task-folder/effective-task-folder-target'
 import type { GitPushTarget, GitWorktreeInfo, Worktree } from '../../../../shared/worktree/types'
 import type { GitRuntimeOptions } from '../../../git/command-runner/git-runtime-options'
 import { getWorktreeSharedLinkPaths } from '../../../git/worktrees/content-paths/worktree-shared-directories'
@@ -41,6 +42,10 @@ export type RuntimeGitCommandHost = {
     Partial<Pick<GlobalSettings, 'agentDefaultEnv' | 'httpProxyUrl'>>
   getCommitMessageAgentEnvironment?(): CommitMessageAgentEnvironmentResolvers | undefined
   getStructuredAgentModelCatalog?(): Promise<AgentModelCatalogService | undefined>
+  /** This host's multi-repo target for a workspace without recorded Task Folder members. */
+  resolveTaskFolderTarget?(worktreeId: string): EffectiveTaskFolderTarget | null
+  /** This host's filesystem roots; a Task Folder member checkout read must lie inside one. */
+  getAuthorizedRoots?(): Promise<readonly string[]>
   /** `undefined` keeps cached metadata; `null` is the authoritative unlinked answer. */
   getWorktreeLinkedIssue?(worktreeId: string): number | null | undefined
   getWorktreeLinkedIssueMeta?(worktreeId: string): PullRequestLinkedIssueMeta | null | undefined

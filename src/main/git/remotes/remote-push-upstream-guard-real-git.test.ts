@@ -15,6 +15,7 @@ import {
 import * as gitExecFileModule from '../command-runner/git-exec-file'
 import { pushCompanionMember } from '../../runtime/workspaces/task-folder/project-worktree-companion-actions'
 import { gitPush } from './remote'
+import { partialRuntimeStore } from '../../runtime/construction/test-context/runtime-store-partial-fixture'
 
 const execFileAsync = promisify(execFile)
 const PUSH_MODES = [
@@ -112,7 +113,10 @@ describe('Push target guard for branches tracking upstream/base remotes (real Gi
     }
     const pushCompanion = () =>
       pushCompanionMember({
-        store: {
+        store: partialRuntimeStore({
+          getRepos: () => [
+            { id: 'repo', path: repoPath, displayName: 'repo', badgeColor: 'blue', addedAt: 1 }
+          ],
           getWorktreeMetaForHost: () => ({
             displayName: 'wt-1',
             comment: '',
@@ -124,6 +128,7 @@ describe('Push target guard for branches tracking upstream/base remotes (real Gi
             isPinned: false,
             sortOrder: 0,
             lastActivityAt: 0,
+            taskFolderRoot: repoPath,
             taskFolderMembers: [
               {
                 memberId: 'm-1',
@@ -135,7 +140,7 @@ describe('Push target guard for branches tracking upstream/base remotes (real Gi
               }
             ]
           })
-        },
+        }),
         worktreeId: 'wt-1',
         memberRootPath: repoPath
       })

@@ -1,41 +1,19 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { gitReportedPath, literalPathspec } from '../../../git/source-control/git-pathspec'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { getGitCurrentBranchNameStrict } from '../../../../shared/git/refs/git-current-branch'
 import { resolveConfiguredGitPushTarget } from '../../../../shared/git/remotes/git-push-target-resolution'
 import { normalizeForgeWebHost } from '../../../../shared/git/remotes/git-remote-host-alias'
-import { readWorktreeMetaForHost } from '../../../persistence/host-qualified-worktree-meta'
-import type { TaskFolderMemberCheckout } from '../../../../shared/project/task-folder/task-folder-types'
 import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
 import { assertSafeGitArg, runTaskFolderGit } from './task-folder-git'
+import {
+  requireAuthorizedCompanionGitMember,
+  type CompanionGitMemberStore
+} from './companion-git-member'
 import { readUntrackedTextPreview } from './companion-untracked-text-preview'
 
 const MAX_DIFF_PREVIEW_BYTES = 48_000
-// Desktop Store or a host runtime's store: both answer host-qualified worktree metadata.
-type CompanionMetaStore = Parameters<typeof readWorktreeMetaForHost>[0]
-
-/** A Git member checkout recorded in this host's Task Folder workspace, matched by its root path. */
-export function findCompanionGitMember(
-  store: CompanionMetaStore,
-  worktreeId: string,
-  memberRootPath: string
-): TaskFolderMemberCheckout | undefined {
-  return findGitMemberAtRoot(
-    readWorktreeMetaForHost(store, worktreeId, LOCAL_EXECUTION_HOST_ID)?.taskFolderMembers,
-    memberRootPath
-  )
-}
-
-export function findGitMemberAtRoot(
-  members: readonly TaskFolderMemberCheckout[] | undefined,
-  memberRootPath: string
-): TaskFolderMemberCheckout | undefined {
-  const targetPath = path.resolve(memberRootPath)
-  return members?.find(
-    (entry) => entry.kind === 'git' && path.resolve(entry.checkoutPath) === targetPath
-  )
-}
+type CompanionMetaStore = CompanionGitMemberStore
 
 export async function commitCompanionMember(args: {
   store: CompanionMetaStore
@@ -48,10 +26,10 @@ export async function commitCompanionMember(args: {
   if (!trimmedMessage) {
     throw new Error('Commit message is required')
   }
-  const member = findCompanionGitMember(args.store, args.worktreeId, args.memberRootPath)
-  if (!member) {
-    throw new Error('Companion repository not found in this workspace')
-  }
+  const member = await requireAuthorizedCompanionGitMember(
+    args,
+    'Companion repository not found in this workspace'
+  )
 
   const stagedNames = (
     await runTaskFolderGit(member.checkoutPath, ['diff', '--cached', '--name-only'])
@@ -194,10 +172,10 @@ export async function pushCompanionMember(args: {
   worktreeId: string
   memberRootPath: string
 }): Promise<{ branch: string; remote: string; compareUrl: string | null }> {
-  const member = findCompanionGitMember(args.store, args.worktreeId, args.memberRootPath)
-  if (!member) {
-    throw new Error('Companion repository not found in this workspace')
-  }
+  const member = await requireAuthorizedCompanionGitMember(
+    args,
+    'Companion repository not found in this workspace'
+  )
   const runMemberGit = async (gitArgs: string[]): Promise<{ stdout: string }> => ({
     stdout: await runTaskFolderGit(member.checkoutPath, gitArgs)
   })
@@ -271,10 +249,10 @@ export async function getCompanionFileDiff(args: {
   filePath: string
   untracked?: boolean
 }): Promise<{ diff: string }> {
-  const member = findCompanionGitMember(args.store, args.worktreeId, args.memberRootPath)
-  if (!member) {
-    throw new Error('Repository not found in this workspace')
-  }
+  const member = await requireAuthorizedCompanionGitMember(
+    args,
+    'Repository not found in this workspace'
+  )
   // Status paths are Git-reported; a POSIX backslash is part of the name, not a separator.
   const normalizedRel = gitReportedPath(args.filePath, member.checkoutPath, {}).replace(/^\.\//, '')
   if (
