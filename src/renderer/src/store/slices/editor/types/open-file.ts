@@ -14,6 +14,7 @@ import type {
   CommitCompareSnapshot,
   ConflictReviewState,
   DiffSource,
+  GitWorkspaceMember,
   OpenCheckRunDetailsState,
   OpenConflictMetadata
 } from '../../../../../../shared/editor/views/editor-tab-view-types'
@@ -83,6 +84,8 @@ export type OpenFile = {
   fileContentReloadNonce?: number
   /** Why: CI check-details tabs are virtual editor tabs backed by fetched PR check-run metadata, not a file on disk. */
   checkRunDetails?: OpenCheckRunDetailsState
+  /** A Git Graph or commit diff of a member repository of the workspace; its Git reads run there. */
+  gitMember?: GitWorkspaceMember
   // Only host-mirrored tabs may be culled on omission; locally opened tabs survive.
   mirroredFromRuntimeSession?: boolean
   // Read-only is orthogonal to mode: logs cannot edit/autosave/rename; persist only true.
@@ -131,4 +134,6 @@ export type EditorOpenTargetOptions = {
   preview?: boolean
   runtimeEnvironmentId?: string | null
   forceContentReload?: boolean
+  /** Commit diffs opened from a member repository's Git Graph. */
+  gitMember?: GitWorkspaceMember
 }

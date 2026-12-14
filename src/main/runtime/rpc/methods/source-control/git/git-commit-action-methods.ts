@@ -1,4 +1,5 @@
 import { defineMethod } from '../../../core'
+import { gitCommandsFor } from './git-member-scope'
 import {
   GitCommitAction,
   GitSequencer,
@@ -12,7 +13,11 @@ export const GIT_COMMIT_ACTION_METHODS = [
     share: 'not-shared',
     params: GitCreateBranch,
     handler: async (params, { runtime }) =>
-      runtime.createRuntimeGitBranch(params.worktree, params.name, params.startPoint)
+      (await gitCommandsFor(runtime, params)).createRuntimeGitBranch(
+        params.worktree,
+        params.name,
+        params.startPoint
+      )
   }),
   defineMethod({
     name: 'git.sequencerContinue',
@@ -20,7 +25,10 @@ export const GIT_COMMIT_ACTION_METHODS = [
     share: 'not-shared',
     params: GitSequencer,
     handler: async (params, { runtime }) =>
-      runtime.sequencerContinueRuntimeGit(params.worktree, params.operation)
+      (await gitCommandsFor(runtime, params)).sequencerContinueRuntimeGit(
+        params.worktree,
+        params.operation
+      )
   }),
   defineMethod({
     name: 'git.sequencerAbort',
@@ -28,9 +36,13 @@ export const GIT_COMMIT_ACTION_METHODS = [
     share: 'not-shared',
     params: GitSequencer,
     handler: async (params, { runtime }) =>
-      runtime.sequencerAbortRuntimeGit(params.worktree, params.operation, {
-        expectedRunIdentity: params.expectedRunIdentity
-      })
+      (await gitCommandsFor(runtime, params)).sequencerAbortRuntimeGit(
+        params.worktree,
+        params.operation,
+        {
+          expectedRunIdentity: params.expectedRunIdentity
+        }
+      )
   }),
   defineMethod({
     name: 'git.cherryPick',
@@ -38,7 +50,7 @@ export const GIT_COMMIT_ACTION_METHODS = [
     share: 'not-shared',
     params: GitCommitAction,
     handler: async (params, { runtime }) =>
-      runtime.cherryPickRuntimeGit(params.worktree, params.commitId)
+      (await gitCommandsFor(runtime, params)).cherryPickRuntimeGit(params.worktree, params.commitId)
   }),
   defineMethod({
     name: 'git.revert',
@@ -46,6 +58,6 @@ export const GIT_COMMIT_ACTION_METHODS = [
     share: 'not-shared',
     params: GitCommitAction,
     handler: async (params, { runtime }) =>
-      runtime.revertRuntimeGit(params.worktree, params.commitId)
+      (await gitCommandsFor(runtime, params)).revertRuntimeGit(params.worktree, params.commitId)
   })
 ]

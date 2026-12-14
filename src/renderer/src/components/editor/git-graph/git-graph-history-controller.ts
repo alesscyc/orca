@@ -5,6 +5,8 @@ import { createStore } from 'zustand/vanilla'
 import { shallow } from '@/store/shallow'
 import { useAppStore } from '@/store'
 import { gitGraphScope, gitGraphScopeInputs } from '@/lib/source-control/graph/git-graph-tab'
+import { gitGraphTabIdentity } from '@/lib/source-control/graph/git-graph-target'
+import type { GitWorkspaceMember } from '../../../../../shared/editor/views/editor-tab-view-types'
 import { GIT_GRAPH_REFRESH_EVENT } from '@/lib/source-control/graph/git-graph-refresh-event'
 import { getRuntimeGitHistory } from '@/runtime/source-control/git/runtime-git-status-client'
 import { translate } from '@/i18n/i18n'
@@ -15,8 +17,8 @@ import type {
 } from '../../../../../shared/git/history/git-history-types'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 
-const filterFor = (worktreeId: string) =>
-  useAppStore.getState().gitGraphFiltersByWorktree?.[worktreeId] ?? 'all'
+const filterFor = (filterKey: string) =>
+  useAppStore.getState().gitGraphFiltersByWorktree?.[filterKey] ?? 'all'
 
 export class GitGraphHistoryController {
   readonly actions = new GitGraphCommitActionsController(this)
@@ -42,16 +44,24 @@ export class GitGraphHistoryController {
   private disposed = false
   private pending?: Promise<GitHistoryResult | undefined>
   private unsubscribe?: () => void
+  /** Each member repository's graph has its own tab and ref filter. */
+  readonly identity: ReturnType<typeof gitGraphTabIdentity>
 
-  constructor(readonly worktreeId: string) {
-    const state = useAppStore.getState()
-    const file = state.openFiles.find((file) => file.id === `${worktreeId}::git-graph`)
-    this.executionHostId =
-      file?.operationProvenance?.generation.route.executionHostId ??
-      gitGraphScope(worktreeId, state)?.route.executionHostId ??
-      undefined
-    this.scope = gitGraphScope(worktreeId, state, this.executionHostId)
-    this.filter = filterFor(worktreeId)
+  constructor(
+    readonly worktreeId: string,
+    readonly member?: GitWorkspaceMember
+  ) {
+    this.identity = gitGraphTabIdentity({ worktreeId, member })
+    const file = useAppStore.getState().openFiles.find((file) => file.id === this.identity.tabId)
+    const route = file?.operationProvenance?.generation.route ?? this.currentScope()?.route
+    this.executionHostId = route?.executionHostId ?? undefined
+    this.scope = this.currentScope(this.executionHostId)
+    this.filter = filterFor(this.identity.filterKey)
+  }
+
+  /** This graph's scope as the store now resolves it; without a host, on the workspace's current route. */
+  currentScope(executionHostId?: ExecutionHostId): ReturnType<typeof gitGraphScope> {
+    return gitGraphScope(this.worktreeId, useAppStore.getState(), executionHostId, this.member)
   }
 
   attach(): () => void {
@@ -60,8 +70,8 @@ export class GitGraphHistoryController {
       this.unsubscribe = useAppStore.subscribe((state, previous) => {
         if (
           state.openFiles === previous.openFiles &&
-          state.gitGraphFiltersByWorktree?.[this.worktreeId] ===
-            previous.gitGraphFiltersByWorktree?.[this.worktreeId] &&
+          state.gitGraphFiltersByWorktree?.[this.identity.filterKey] ===
+            previous.gitGraphFiltersByWorktree?.[this.identity.filterKey] &&
           shallow(gitGraphScopeInputs(state), gitGraphScopeInputs(previous))
         ) {
           return
@@ -81,11 +91,11 @@ export class GitGraphHistoryController {
 
   private synchronize(): void {
     const state = useAppStore.getState()
-    const file = state.openFiles.find((file) => file.id === `${this.worktreeId}::git-graph`)
+    const file = state.openFiles.find((file) => file.id === this.identity.tabId)
     this.executionHostId =
       file?.operationProvenance?.generation.route.executionHostId ?? this.executionHostId
-    const scope = gitGraphScope(this.worktreeId, state, this.executionHostId)
-    const filter = filterFor(this.worktreeId)
+    const scope = this.currentScope(this.executionHostId)
+    const filter = filterFor(this.identity.filterKey)
     if (
       gitGraphOwnerKey(scope) === gitGraphOwnerKey(this.scope) &&
       (filter === this.filter || JSON.stringify(filter) === JSON.stringify(this.filter))
@@ -208,21 +218,13 @@ export class GitGraphHistoryController {
       let error: string | undefined
       try {
         do {
-          const page = await getRuntimeGitHistory(
-            {
-              target: context.target,
-              worktreeId: this.worktreeId,
-              worktreePath: context.worktree.path,
-              connectionId: context.connectionId ?? undefined
-            },
-            {
-              refs: filter,
-              limit: 50,
-              historyToken: accumulated?.historyToken,
-              skip: items.length,
-              wakeWslDistro
-            }
-          )
+          const page = await getRuntimeGitHistory(context.gitContext, {
+            refs: filter,
+            limit: 50,
+            historyToken: accumulated?.historyToken,
+            skip: items.length,
+            wakeWslDistro
+          })
           if (!current()) {
             return undefined
           }
@@ -296,7 +298,7 @@ export class GitGraphHistoryController {
         useAppStore.setState((state) => ({
           gitGraphFiltersByWorktree: {
             ...state.gitGraphFiltersByWorktree,
-            [this.worktreeId]: refs.length ? refs : 'head'
+            [this.identity.filterKey]: refs.length ? refs : 'head'
           }
         }))
       }

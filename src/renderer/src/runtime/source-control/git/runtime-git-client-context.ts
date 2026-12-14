@@ -66,6 +66,8 @@ export type RuntimeGitContext = {
   worktreeId: string | null | undefined
   worktreePath: string
   connectionId?: string
+  /** A member repository of the workspace; its Git calls run there, authorized by the owning host. */
+  memberRootPath?: string
 }
 
 export type RuntimeGenerateCommitMessageOverrides = {
@@ -77,6 +79,9 @@ export type RuntimeGenerateCommitMessageOverrides = {
 export type RuntimeGeneratePullRequestFieldsOverrides = RuntimeGenerateCommitMessageOverrides
 
 export function resolveLocalWorktreePath(context: RuntimeGitContext): string {
+  if (context.memberRootPath) {
+    return context.memberRootPath
+  }
   return context.worktreeId
     ? (splitWorktreeIdForFilesystem(context.worktreeId)?.worktreePath ?? context.worktreePath)
     : context.worktreePath

@@ -18,7 +18,8 @@ export function gitGraphWorkspaceCatalog(
     'repos' | 'worktreesByRepo'
   > = useAppStore.getState()
 ) {
-  if (!scope?.route.executionHostId) {
+  // A member repository's branches are not checked out in Orca workspaces of its owner's repo.
+  if (!scope?.route.executionHostId || scope.member) {
     return []
   }
   const repo = findIndexedRepoOwnerForHost(
@@ -46,17 +47,9 @@ export async function switchGitGraphWorkspace(
   const current = () =>
     isLive() &&
     gitGraphOwnerKey(scope) ===
-      gitGraphOwnerKey(gitGraphScope(worktreeId, useAppStore.getState(), hostId))
+      gitGraphOwnerKey(gitGraphScope(worktreeId, useAppStore.getState(), hostId, scope.member))
   try {
-    const refs = await getRuntimeGitRefs(
-      {
-        target: scope.target,
-        worktreeId: worktreeId,
-        worktreePath: scope.worktree.path,
-        connectionId: scope.connectionId ?? undefined
-      },
-      refId
-    )
+    const refs = await getRuntimeGitRefs(scope.gitContext, refId)
     if (!current()) {
       return
     }

@@ -1,4 +1,5 @@
 import { defineMethod } from '../../../core'
+import { gitCommandsFor } from './git-member-scope'
 import { GitSwitchBranch } from '../../../../../../shared/rpc-contract/source-control/git-params'
 
 export const GIT_BRANCH_METHODS = [
@@ -8,6 +9,6 @@ export const GIT_BRANCH_METHODS = [
     share: 'not-shared',
     params: GitSwitchBranch,
     handler: async (params, { runtime }) =>
-      runtime.switchRuntimeGitBranch(params.worktree, params.target)
+      (await gitCommandsFor(runtime, params)).switchRuntimeGitBranch(params.worktree, params.target)
   })
 ]

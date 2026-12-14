@@ -7,6 +7,7 @@ import type {
 } from '../../../../../shared/worktree/catalog/runtime-worktree-contracts'
 import type { RuntimeGitContext } from './runtime-git-client-context'
 import { callRuntimeRpc } from '../../rpc/calls/runtime-rpc-call'
+import { callRuntimeGitMemberRpc, isRuntimeGitMemberContext } from './runtime-git-member-call'
 import { RuntimeRpcCallError } from '../../rpc/calls/runtime-rpc-result'
 import { toRuntimeWorktreeSelector } from '../../rpc/targets/runtime-worktree-selector'
 
@@ -19,6 +20,14 @@ export async function switchRuntimeGitBranch(
   beforeSend?: () => void
 ): Promise<RuntimeGitSwitchResult> {
   try {
+    if (isRuntimeGitMemberContext(context)) {
+      return await callRuntimeGitMemberRpc<RuntimeGitSwitchResult>(
+        context,
+        'git.switchBranch',
+        { target },
+        { beforeSend }
+      )
+    }
     const params = { worktree: toRuntimeWorktreeSelector(context.worktreeId ?? ''), target }
     return await (beforeSend
       ? callRuntimeRpc<RuntimeGitSwitchResult>(context.target, 'git.switchBranch', params, {

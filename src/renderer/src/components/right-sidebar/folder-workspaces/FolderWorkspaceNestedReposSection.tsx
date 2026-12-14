@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, GitBranch } from 'lucide-react'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import type { FolderWorkspace } from '../../../../../shared/folder-workspaces/folder-workspace-types'
 import type { MultiRepoWorkspaceStatusSnapshot } from '../../../../../shared/project/source-control/multi-repo-source-control-types'
 import { useTranslate } from '@/i18n/use-translate'
 import { Badge } from '@/components/ui/badge'
+import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
+import { useMultiRepoStatusRefresh } from '../source-control/panel/use-multi-repo-status-refresh'
+import { RepoGitGraphButton } from '../source-control/sync/repo-git-graph-button'
 
 type FolderWorkspaceNestedReposSectionProps = {
   folderWorkspace: FolderWorkspace
@@ -18,6 +21,8 @@ export function FolderWorkspaceNestedReposSection({
   const t = useTranslate()
   const [snapshot, setSnapshot] = useState<MultiRepoWorkspaceStatusSnapshot | null>(null)
   const [collapsedByRoot, setCollapsedByRoot] = useState<Record<string, boolean>>({})
+  const workspaceId = folderWorkspaceKey(folderWorkspace.id)
+  const isMac = useMemo(() => navigator.userAgent.includes('Mac'), [])
 
   const isLocalFolder =
     !folderWorkspace.connectionId &&
@@ -45,6 +50,8 @@ export function FolderWorkspaceNestedReposSection({
     void loadStatus()
   }, [loadStatus, refreshTick])
 
+  useMultiRepoStatusRefresh(workspaceId, loadStatus)
+
   if (!snapshot || snapshot.repositories.length === 0) {
     return null
   }
@@ -63,29 +70,38 @@ export function FolderWorkspaceNestedReposSection({
             key={repo.rootPath}
             className="overflow-hidden rounded-lg border border-border bg-card"
           >
-            <button
-              type="button"
-              onClick={() =>
-                setCollapsedByRoot((prev) => ({ ...prev, [repo.rootPath]: !isCollapsed }))
-              }
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-accent"
-            >
-              {isCollapsed ? (
-                <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
-              ) : (
-                <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
-              )}
-              <span className="truncate font-medium text-foreground">{repo.displayName}</span>
-              {repo.branch ? (
-                <span className="inline-flex items-center gap-1 truncate font-mono text-2xs text-muted-foreground">
-                  <GitBranch className="size-3 shrink-0" />
-                  {repo.branch}
-                </span>
-              ) : null}
-              <Badge variant="secondary" className="ml-auto shrink-0">
+            <div className="flex items-center gap-1 pr-2 hover:bg-accent">
+              <button
+                type="button"
+                onClick={() =>
+                  setCollapsedByRoot((prev) => ({ ...prev, [repo.rootPath]: !isCollapsed }))
+                }
+                className="flex min-w-0 flex-1 items-center gap-2 py-2 pl-3 text-left text-xs"
+              >
+                {isCollapsed ? (
+                  <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+                ) : (
+                  <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+                )}
+                <span className="truncate font-medium text-foreground">{repo.displayName}</span>
+                {repo.branch ? (
+                  <span className="inline-flex items-center gap-1 truncate font-mono text-2xs text-muted-foreground">
+                    <GitBranch className="size-3 shrink-0" />
+                    {repo.branch}
+                  </span>
+                ) : null}
+              </button>
+              <RepoGitGraphButton
+                worktreeId={workspaceId}
+                member={{ rootPath: repo.rootPath, displayName: repo.displayName }}
+                placementWorkspaceId={workspaceId}
+                repoError={repo.error}
+                isMac={isMac}
+              />
+              <Badge variant="secondary" className="shrink-0">
                 {repo.changes.length}
               </Badge>
-            </button>
+            </div>
             {!isCollapsed ? (
               <div className="border-t border-border px-3 py-2">
                 {repo.error ? (

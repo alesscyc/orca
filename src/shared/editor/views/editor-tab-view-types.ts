@@ -84,6 +84,9 @@ export type OpenCheckRunDetailsState = {
   gitlabProjectRef?: GitLabProjectRef | null
 }
 
+/** A Git repository inside a multi-repo workspace (Task Folder member or nested repo), by its checkout root. */
+export type GitWorkspaceMember = { rootPath: string; displayName: string }
+
 /** An editor tab's view, keyed by its mode, with exactly the open-file fields that mode uses today. The view is not saved. */
 export type EditorTabView =
   | { mode: 'edit'; conflict?: OpenConflictMetadata }
@@ -99,6 +102,7 @@ export type EditorTabView =
       commitEntriesSnapshot?: GitBranchChangeEntry[]
       uncommittedEntriesSnapshot?: GitStatusEntry[]
       skippedConflicts?: CombinedDiffSkippedConflict[]
+      gitMember?: GitWorkspaceMember
     }
   | {
       mode: 'markdown-preview'
@@ -106,6 +110,6 @@ export type EditorTabView =
       markdownPreviewAnchor?: string
     }
   | { mode: 'conflict-review'; conflictReview?: ConflictReviewState }
-  | { mode: 'git-graph' }
+  | { mode: 'git-graph'; gitMember?: GitWorkspaceMember }
   | { mode: 'pull-request' }
   | { mode: 'check-details'; checkRunDetails?: OpenCheckRunDetailsState }

@@ -4,7 +4,7 @@ import type { BranchSwitchTarget } from '../../../../../shared/git/branch-switch
 import { createStore } from 'zustand/vanilla'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store'
-import { gitGraphScope } from '@/lib/source-control/graph/git-graph-tab'
+import type { gitGraphScope } from '@/lib/source-control/graph/git-graph-tab'
 import { gitGraphOwnerKey } from './git-graph-workspace-navigation'
 import { gitCommitActionsSupported } from '@/runtime/source-control/git/git-commit-actions-capability'
 import {
@@ -15,6 +15,11 @@ import {
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
+import {
+  callRuntimeGitMemberRpc,
+  isRuntimeGitMemberContext
+} from '@/runtime/source-control/git/runtime-git-member-call'
+import { MULTI_REPO_STATUS_REFRESH_EVENT } from '@/lib/source-control/graph/git-graph-refresh-event'
 import { translate } from '@/i18n/i18n'
 import type { GitGraphHistoryController } from './git-graph-history-controller'
 import type {
@@ -78,13 +83,7 @@ export class GitGraphCommitActionsController {
   private owns(scope: PendingCommitAction['scope']): boolean {
     return (
       gitGraphOwnerKey(scope) ===
-      gitGraphOwnerKey(
-        gitGraphScope(
-          this.history.worktreeId,
-          useAppStore.getState(),
-          scope.route.executionHostId ?? undefined
-        )
-      )
+      gitGraphOwnerKey(this.history.currentScope(scope.route.executionHostId ?? undefined))
     )
   }
   confirm = async (): Promise<void> => {
@@ -115,12 +114,7 @@ export class GitGraphCommitActionsController {
           )
         )
       }
-      const context = {
-        target: scope.target,
-        worktreeId: this.history.worktreeId,
-        worktreePath: scope.worktree.path,
-        connectionId: scope.connectionId ?? undefined
-      }
+      const context = scope.gitContext
       if (action === 'checkout-branch' && pending.branchTarget) {
         const switched = await switchRuntimeGitBranch(
           context,
@@ -137,19 +131,16 @@ export class GitGraphCommitActionsController {
       } else if (action === 'create-branch') {
         result = await createRuntimeGitBranch(context, pending.name ?? '', item.id, checkOwner)
       } else if (action === 'checkout') {
-        await callRuntimeRpc(
-          scope.target,
-          'git.checkout',
-          {
-            worktree: toRuntimeWorktreeSelector(this.history.worktreeId),
-            branch: item.id,
-            detached: true
-          },
-          {
-            timeoutMs: 30_000,
-            beforeSend: checkOwner
-          }
-        )
+        const params = { branch: item.id, detached: true }
+        const options = { timeoutMs: 30_000, beforeSend: checkOwner }
+        await (isRuntimeGitMemberContext(context)
+          ? callRuntimeGitMemberRpc(context, 'git.checkout', params, options)
+          : callRuntimeRpc(
+              scope.target,
+              'git.checkout',
+              { worktree: toRuntimeWorktreeSelector(this.history.worktreeId), ...params },
+              options
+            ))
         result = { outcome: 'landed', commitId: item.id }
       } else {
         result = await (action === 'cherry-pick' ? cherryPickRuntimeGit : revertRuntimeGit)(
@@ -178,9 +169,14 @@ export class GitGraphCommitActionsController {
       const refreshing = this.history.refresh()
       const afterRefresh = this.history.captureActionView()
       const shouldApplyStatus = () =>
+        !scope.member &&
         useAppStore.getState().activeWorktreeId === this.history.worktreeId &&
         this.owns(scope) &&
-        gitGraphOwnerKey(gitGraphScope(this.history.worktreeId)) === gitGraphOwnerKey(scope)
+        gitGraphOwnerKey(this.history.currentScope()) === gitGraphOwnerKey(scope)
+      // Any repo of a multi-repo workspace, its anchor included, shows in its repository cards.
+      window.dispatchEvent(
+        new CustomEvent(MULTI_REPO_STATUS_REFRESH_EVENT, { detail: this.history.worktreeId })
+      )
       const statusRefresh = shouldApplyStatus()
         ? refreshGitStatusForWorktree({
             target: scope.target,
@@ -237,7 +233,7 @@ export class GitGraphCommitActionsController {
     useAppStore.setState((state) => ({
       gitGraphFiltersByWorktree: {
         ...state.gitGraphFiltersByWorktree,
-        [this.history.worktreeId]: 'all'
+        [this.history.identity.filterKey]: 'all'
       }
     }))
     const refreshing = this.history.settledResult()

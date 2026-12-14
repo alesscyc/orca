@@ -12,6 +12,8 @@ import type { RuntimeTerminalAgentStatus } from '../../../shared/terminal/runtim
 import type { HostPRCache } from '../../github/pull-requests/refresh/host-pr-cache-backfill'
 import { repoIdsWithCachedOpenPR } from '../../github/pull-requests/refresh/host-pr-cache-read'
 import { RuntimeGitCommands } from '../integrations/git/orca-runtime-git'
+import type { RuntimeGitCommandHost } from '../integrations/git/runtime-git-command-target'
+import { authorizeRuntimeGitMemberRoot } from '../integrations/git/runtime-git-member-root'
 import {
   LazyRuntimeGitHubRepositoryQueryCommands,
   LazyRuntimeHostedReviewCommands,
@@ -49,7 +51,7 @@ import { getWorktreeCreatePrefetchGitOptions } from '../../workspaces/execution-
 import { projectGroupHookOwner } from '../../../shared/workspace-setup/hooks/workspace-hook-owner'
 
 export abstract class OrcaRuntimeWithRepositoryCommands extends OrcaRuntimeWithFileCommands {
-  protected readonly gitCommands = new RuntimeGitCommands({
+  private readonly gitCommandHost: RuntimeGitCommandHost = {
     resolveRuntimeGitTarget: (selector) => this.resolveRuntimeGitTarget(selector),
     getRuntimeSettings: () => this.requireStore().getSettings(),
     getCommitMessageAgentEnvironment: () => this.accounts.getCommitMessageAgentEnvironment(),
@@ -101,7 +103,27 @@ export abstract class OrcaRuntimeWithRepositoryCommands extends OrcaRuntimeWithF
       probeProcess: (paneKey) => this.checkHookAgentPresenceFn?.(paneKey) ?? Promise.resolve(null),
       notifyBranchChanged: (repoId) => this.notifyBranchRenamed(repoId)
     })
-  })
+  }
+
+  protected readonly gitCommands = new RuntimeGitCommands(this.gitCommandHost)
+
+  /** Git commands run in a member repository of the workspace, refused unless this host authorizes it. */
+  async gitCommandsForWorkspaceMember(
+    worktreeSelector: string,
+    memberRootPath: string
+  ): Promise<RuntimeGitCommands> {
+    const host = this.gitCommandHost
+    const target = await host.resolveRuntimeGitTarget(worktreeSelector)
+    const checkoutPath = await authorizeRuntimeGitMemberRoot(host, target, memberRootPath)
+    const memberTarget = { ...target, worktree: { ...target.worktree, path: checkoutPath } }
+    // Why: no workspace bookkeeping hooks; a member's branch switch must not clear the workspace's review links.
+    return new RuntimeGitCommands({
+      resolveRuntimeGitTarget: async () => memberTarget,
+      getRuntimeSettings: host.getRuntimeSettings,
+      getAuthorizedRoots: host.getAuthorizedRoots,
+      getAgentSwitchBlocker: host.getAgentSwitchBlocker
+    })
+  }
 
   protected abstract getExistingTerminalHandlesForPtyId(ptyId: string): string[]
   abstract structuredAgentModelCatalog(): Promise<AgentModelCatalogService | undefined>

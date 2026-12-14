@@ -3,6 +3,7 @@ import { useStore } from 'zustand'
 import { useAppStore } from '@/store'
 import { useGitGraphScope } from '@/lib/source-control/graph/git-graph-tab'
 import { gitGraphHistoryForTab } from './git-graph-tab-controllers'
+import type { GitWorkspaceMember } from '../../../../../shared/editor/views/editor-tab-view-types'
 import type {
   GitHistoryRefs,
   GitHistoryResult
@@ -12,10 +13,11 @@ export function gitGraphFilterSupported(result?: GitHistoryResult): boolean | un
   return result ? result.refs !== undefined : undefined
 }
 
-export function useGitGraphHistory(worktreeId: string) {
-  const filter = useAppStore((state) => state.gitGraphFiltersByWorktree?.[worktreeId] ?? 'all')
-  const controller = gitGraphHistoryForTab(worktreeId)
-  const scope = useGitGraphScope(worktreeId, controller.executionHostId)
+export function useGitGraphHistory(worktreeId: string, member?: GitWorkspaceMember) {
+  const controller = gitGraphHistoryForTab(worktreeId, member)
+  const filterKey = controller.identity.filterKey
+  const filter = useAppStore((state) => state.gitGraphFiltersByWorktree?.[filterKey] ?? 'all')
+  const scope = useGitGraphScope(worktreeId, controller.executionHostId, controller.member)
   const view = useStore(controller.view)
   useEffect(() => controller.attach(), [controller])
 
@@ -28,7 +30,7 @@ export function useGitGraphHistory(worktreeId: string) {
       useAppStore.setState((state) => ({
         gitGraphFiltersByWorktree: {
           ...state.gitGraphFiltersByWorktree,
-          [worktreeId]: Array.isArray(refs) ? [...new Set(refs)].sort() : refs
+          [filterKey]: Array.isArray(refs) ? [...new Set(refs)].sort() : refs
         }
       })),
     refresh: controller.refresh,

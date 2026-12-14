@@ -10,6 +10,7 @@ import { editorOpenOwner, qualifyEditorContentId } from './editor-open-owner'
 import { toBranchCompareSnapshot, toCommitCompareSnapshot } from './git-status-reconciliation'
 import { openWorkspaceEditorItem } from '../tabs/workspace-editor-item'
 import type { GitBranchCompareSummary } from '../../../../../../shared/git/diff/git-diff-compare-types'
+import { gitMemberIdSuffix } from '@/lib/source-control/graph/git-graph-target'
 
 function hasCombinableBranchCompare(
   summary: GitBranchCompareSummary | null | undefined
@@ -213,7 +214,7 @@ export function createOpenCombinedDiff(
       const contentOwner = editorOpenOwner(get(), worktreeId, options)
       const commitCompare = toCommitCompareSnapshot(compare, subject, message)
       const id = qualifyEditorContentId(
-        `${worktreeId}::all-diffs::commit::${commitCompare.commitOid}`,
+        `${worktreeId}${gitMemberIdSuffix(options?.gitMember)}::all-diffs::commit::${commitCompare.commitOid}`,
         contentOwner.runtimeEnvironmentId,
         contentOwner.operationProvenance?.generation.route.executionHostId ?? undefined
       )
@@ -238,6 +239,7 @@ export function createOpenCombinedDiff(
                     conflict: undefined,
                     skippedConflicts: undefined,
                     conflictReview: undefined,
+                    ...(options?.gitMember ? { gitMember: options.gitMember } : {}),
                     ...contentOwner
                   }
                 : f
@@ -260,6 +262,7 @@ export function createOpenCombinedDiff(
           conflict: undefined,
           skippedConflicts: undefined,
           conflictReview: undefined,
+          ...(options?.gitMember ? { gitMember: options.gitMember } : {}),
           ...contentOwner
         }
         return {

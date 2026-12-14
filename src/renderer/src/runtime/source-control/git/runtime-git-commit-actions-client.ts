@@ -6,6 +6,7 @@ import type {
 import { GIT_WRITE_RPC_RESPONSE_TIMEOUT_MS } from '../../../../../shared/git/commands/git-write-rpc-timeout'
 import { resolveLocalWorktreePath, type RuntimeGitContext } from './runtime-git-client-context'
 import { callRuntimeRpc } from '../../rpc/calls/runtime-rpc-call'
+import { callRuntimeGitMemberRpc, isRuntimeGitMemberContext } from './runtime-git-member-call'
 import { toRuntimeWorktreeSelector } from '../../rpc/targets/runtime-worktree-selector'
 
 export async function createRuntimeGitBranch(
@@ -14,6 +15,14 @@ export async function createRuntimeGitBranch(
   startPoint: string,
   beforeSend?: () => void
 ): Promise<GitCommitActionResult> {
+  if (isRuntimeGitMemberContext(context)) {
+    return callRuntimeGitMemberRpc(
+      context,
+      'git.createBranch',
+      { name, startPoint },
+      { timeoutMs: 30_000, beforeSend }
+    )
+  }
   if (context.target.kind === 'local' || !context.worktreeId) {
     beforeSend?.()
     return window.api.git.createBranch({
@@ -40,6 +49,14 @@ export async function cherryPickRuntimeGit(
   commitId: string,
   beforeSend?: () => void
 ): Promise<GitCommitActionResult> {
+  if (isRuntimeGitMemberContext(context)) {
+    return callRuntimeGitMemberRpc(
+      context,
+      'git.cherryPick',
+      { commitId },
+      { timeoutMs: 30_000, responseTimeoutMs: GIT_WRITE_RPC_RESPONSE_TIMEOUT_MS, beforeSend }
+    )
+  }
   if (context.target.kind === 'local' || !context.worktreeId) {
     beforeSend?.()
     return window.api.git.cherryPick({
@@ -61,6 +78,14 @@ export async function revertRuntimeGit(
   commitId: string,
   beforeSend?: () => void
 ): Promise<GitCommitActionResult> {
+  if (isRuntimeGitMemberContext(context)) {
+    return callRuntimeGitMemberRpc(
+      context,
+      'git.revert',
+      { commitId },
+      { timeoutMs: 30_000, responseTimeoutMs: GIT_WRITE_RPC_RESPONSE_TIMEOUT_MS, beforeSend }
+    )
+  }
   if (context.target.kind === 'local' || !context.worktreeId) {
     beforeSend?.()
     return window.api.git.revert({
@@ -85,6 +110,15 @@ export async function sequencerAbortRuntimeGit(
   const expected = request.expectedRunIdentity
     ? { expectedRunIdentity: request.expectedRunIdentity }
     : {}
+  if (isRuntimeGitMemberContext(context)) {
+    await callRuntimeGitMemberRpc(
+      context,
+      'git.sequencerAbort',
+      { operation, ...expected },
+      { timeoutMs: 30_000 }
+    )
+    return
+  }
   if (context.target.kind === 'local' || !context.worktreeId) {
     return window.api.git.sequencerAbort({
       worktreePath: resolveLocalWorktreePath(context),
@@ -106,6 +140,15 @@ export async function sequencerContinueRuntimeGit(
   context: RuntimeGitContext,
   operation: GitCommitAction
 ): Promise<GitCommitActionResult | void> {
+  if (isRuntimeGitMemberContext(context)) {
+    const result = await callRuntimeGitMemberRpc<GitCommitActionResult | { ok: boolean }>(
+      context,
+      'git.sequencerContinue',
+      { operation },
+      { timeoutMs: 30_000, responseTimeoutMs: GIT_WRITE_RPC_RESPONSE_TIMEOUT_MS }
+    )
+    return typeof result === 'object' && result !== null && 'outcome' in result ? result : undefined
+  }
   if (context.target.kind === 'local' || !context.worktreeId) {
     return window.api.git.sequencerContinue({
       worktreePath: resolveLocalWorktreePath(context),

@@ -7,6 +7,7 @@ import {
   type TaskFolderSourceControlRoute
 } from '@/runtime/source-control/git/runtime-task-folder-client'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
+import { useMultiRepoStatusRefresh } from './use-multi-repo-status-refresh'
 
 /** Why the last read failed: an Orca too old to serve it, or the host's own reason. */
 export type TaskFolderStatusFailure = { kind: 'outdated-host' } | { kind: 'failed'; reason: string }
@@ -43,6 +44,8 @@ export function useTaskFolderStatus(
   useEffect(() => {
     void loadStatus()
   }, [loadStatus])
+
+  useMultiRepoStatusRefresh(route.worktreeId, loadStatus)
 
   return { snapshot, failure, loadStatus }
 }

@@ -5,6 +5,7 @@ import type {
 } from '../../../../../shared/git/diff/git-diff-compare-types'
 import { resolveLocalWorktreePath, type RuntimeGitContext } from './runtime-git-client-context'
 import { callRuntimeRpc } from '../../rpc/calls/runtime-rpc-call'
+import { callRuntimeGitMemberRpc, isRuntimeGitMemberContext } from './runtime-git-member-call'
 import { RuntimeRpcCallError } from '../../rpc/calls/runtime-rpc-result'
 import { GIT_DIFF_TOO_LARGE_CODE } from '../../../../../shared/git/diff/git-diff-transport-budget'
 import { toRuntimeWorktreeSelector } from '../../rpc/targets/runtime-worktree-selector'
@@ -141,6 +142,14 @@ export async function getRuntimeGitCommitCompare(
   context: RuntimeGitContext,
   commitId: string
 ): Promise<GitCommitCompareResult> {
+  if (isRuntimeGitMemberContext(context)) {
+    return callRuntimeGitMemberRpc(
+      context,
+      'git.commitCompare',
+      { commitId },
+      { timeoutMs: 15_000 }
+    )
+  }
   const target = context.target
   if (target.kind === 'local' || !context.worktreeId) {
     return window.api.git.commitCompare({
@@ -204,6 +213,16 @@ export async function getRuntimeGitCommitDiff(
   },
   options?: GitDiffReadOptions
 ): Promise<GitDiffResult> {
+  if (isRuntimeGitMemberContext(context)) {
+    return orTooLargeForConnection(
+      callRuntimeGitMemberRpc(
+        context,
+        'git.commitDiff',
+        { ...args, ...encodingArgs(options) },
+        { timeoutMs: 15_000 }
+      )
+    )
+  }
   const target = context.target
   if (target.kind === 'local' || !context.worktreeId) {
     return orTooLargeForConnection(

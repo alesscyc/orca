@@ -1,4 +1,5 @@
 import { editorContentIsReferenced } from './workspace-editor-files'
+import { isMemberGitGraphTabId } from '@/lib/source-control/graph/git-graph-target'
 import type { AppState } from '../../../types'
 import type { EditorSlice } from '../types/editor-slice'
 import type { EditorTabSelection, OpenFile } from '../types/open-file'
@@ -29,9 +30,15 @@ export function openWorkspaceEditorItem(
   const crossWorkspace =
     isWorktreeSingleton &&
     state.openFiles.some((file) => file.id === fileId && file.worktreeId !== worktreeId)
+  // Each member repository's graph is its own tab beside the workspace's graph.
+  const memberGraph = contentType === 'git-graph' && isMemberGitGraphTabId(fileId)
   const singletonTab = isWorktreeSingleton
     ? state.unifiedTabsByWorktree?.[worktreeId]?.find(
-        (tab) => tab.contentType === contentType && (!crossWorkspace || tab.entityId === fileId)
+        (tab) =>
+          tab.contentType === contentType &&
+          (crossWorkspace || memberGraph || isMemberGitGraphTabId(tab.entityId)
+            ? tab.entityId === fileId
+            : true)
       )
     : undefined
   if (singletonTab) {
@@ -39,7 +46,9 @@ export function openWorkspaceEditorItem(
     return singletonTab.id
   }
   const fixedTabId =
-    isWorktreeSingleton && !crossWorkspace ? `${worktreeId}::${contentType}` : undefined
+    isWorktreeSingleton && !crossWorkspace && !memberGraph
+      ? `${worktreeId}::${contentType}`
+      : undefined
   const resolvedGroupId = resolveEditorOpenTargetGroupId(state, worktreeId, targetGroupId)
   if (resolvedGroupId) {
     const existing = state.findTabForEntityInGroup?.(

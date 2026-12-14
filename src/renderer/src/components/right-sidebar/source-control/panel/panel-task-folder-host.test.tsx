@@ -26,6 +26,9 @@ vi.mock('./panel-ready', () => ({ SourceControlPanelReady: () => null }))
 vi.mock('./TaskFolderPrStatusBadge', () => ({
   TaskFolderPrStatusBadge: () => null
 }))
+vi.mock('../sync/repo-git-graph-button', () => ({
+  RepoGitGraphButton: () => null
+}))
 vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({
   callRuntimeRpc: mocks.callRuntimeRpc
 }))

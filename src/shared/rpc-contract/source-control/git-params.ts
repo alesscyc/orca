@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { OptionalTuiAgent } from '../workspaces/worktree-params'
 import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
-import { FullGitObjectId, WorktreeSelector } from './git-core-params'
+import { FullGitObjectId, memberRootPathField, WorktreeSelector } from './git-core-params'
 
 export * from './git-core-params'
 
@@ -221,7 +221,8 @@ export const GitRebaseFromBase = lazyZodSchema(() =>
 
 export const GitSwitchBranch = lazyZodSchema(() =>
   WorktreeSelector.extend({
-    target: z.object({ kind: z.enum(['local', 'remote', 'new']), name: z.string().min(1) })
+    target: z.object({ kind: z.enum(['local', 'remote', 'new']), name: z.string().min(1) }),
+    memberRootPath: memberRootPathField()
   })
 )
 
@@ -237,7 +238,8 @@ export const GitCheckout = lazyZodSchema(() =>
           .min(1, 'Missing branch')
           // Why: never let a branch arg be parsed as a git flag (arg injection).
           .refine((value) => !value.startsWith('-'), 'Branch must not start with -')
-      )
+      ),
+    memberRootPath: memberRootPathField()
   }).refine(
     (params) => !params.detached || FullGitObjectId.safeParse(params.branch).success,
     'Expected a full git object id for detached checkout'
@@ -260,6 +262,7 @@ export const GitRemoteCommitUrl = lazyZodSchema(() =>
     sha: z
       .unknown()
       .transform((v) => (typeof v === 'string' ? v : ''))
-      .pipe(FullGitObjectId)
+      .pipe(FullGitObjectId),
+    memberRootPath: memberRootPathField()
   })
 )

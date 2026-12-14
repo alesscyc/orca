@@ -6,6 +6,10 @@ import { OptionalGitAdmissionTier } from './git-admission-tier-params'
 import { CONFLICT_RESOLUTIONS } from '../../source-control/listing/source-control-entry-actions'
 import { GIT_DIFF_ENCODINGS } from '../../git/diff/git-diff-encoding'
 
+/** A member repository of the workspace (Task Folder member or nested repo); the host authorizes it. */
+export const memberRootPathField = (): z.ZodOptional<z.ZodString> =>
+  z.string().min(1).max(4096).optional()
+
 export const WorktreeSelector = lazyZodSchema(() =>
   z.object({
     worktree: z
@@ -115,7 +119,8 @@ export const GitCommitCompare = lazyZodSchema(() =>
     commitId: z
       .unknown()
       .transform((v) => (typeof v === 'string' ? v : ''))
-      .pipe(FullGitObjectId)
+      .pipe(FullGitObjectId),
+    memberRootPath: memberRootPathField()
   })
 )
 
@@ -123,7 +128,8 @@ export const GitSequencer = lazyZodSchema(() =>
   WorktreeSelector.extend({
     operation: z.enum(['cherry-pick', 'revert']),
     // Abort refuses unless the paused run is still the one Source Control showed.
-    expectedRunIdentity: z.string().min(1).optional()
+    expectedRunIdentity: z.string().min(1).optional(),
+    memberRootPath: memberRootPathField()
   })
 )
 
@@ -137,12 +143,13 @@ export const GitAbortOperation = lazyZodSchema(() =>
 export const GitCreateBranch = lazyZodSchema(() =>
   WorktreeSelector.extend({
     name: z.string().min(1),
-    startPoint: FullGitObjectId
+    startPoint: FullGitObjectId,
+    memberRootPath: memberRootPathField()
   })
 )
 
 export const GitCommitAction = lazyZodSchema(() =>
-  WorktreeSelector.extend({ commitId: FullGitObjectId })
+  WorktreeSelector.extend({ commitId: FullGitObjectId, memberRootPath: memberRootPathField() })
 )
 
 export const GitHistoryRefName = lazyZodSchema(() =>
@@ -150,7 +157,10 @@ export const GitHistoryRefName = lazyZodSchema(() =>
 )
 
 export const GitRefs = lazyZodSchema(() =>
-  WorktreeSelector.extend({ query: z.string().max(1000).optional() })
+  WorktreeSelector.extend({
+    query: z.string().max(1000).optional(),
+    memberRootPath: memberRootPathField()
+  })
 )
 
 export const GitHistory = lazyZodSchema(() =>
@@ -163,7 +173,8 @@ export const GitHistory = lazyZodSchema(() =>
       .union([z.literal('head'), z.literal('all'), z.array(GitHistoryRefName).max(1000)])
       .optional(),
     historyToken: z.string().max(100).optional(),
-    skip: z.number().int().min(0).optional()
+    skip: z.number().int().min(0).optional(),
+    memberRootPath: memberRootPathField()
   })
 )
 
@@ -185,7 +196,8 @@ export const GitCommitDiff = lazyZodSchema(() =>
     commitOid: FullGitObjectId,
     parentOid: FullGitObjectId.nullable().optional(),
     encoding: GitDiffEncoding.optional(),
-    oldPath: z.string().optional()
+    oldPath: z.string().optional(),
+    memberRootPath: memberRootPathField()
   })
 )
 

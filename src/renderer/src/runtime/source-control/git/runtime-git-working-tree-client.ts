@@ -10,6 +10,7 @@ import type {
 } from '../../../../../shared/source-control/listing/source-control-discard-all-sequence'
 import { translate } from '@/i18n/i18n'
 import { callRuntimeRpc } from '../../rpc/calls/runtime-rpc-call'
+import { callRuntimeGitMemberRpc, isRuntimeGitMemberContext } from './runtime-git-member-call'
 import { RuntimeRpcCallError } from '../../rpc/calls/runtime-rpc-result'
 import { toRuntimeWorktreeSelector } from '../../rpc/targets/runtime-worktree-selector'
 
@@ -261,6 +262,14 @@ export async function getRuntimeGitRemoteCommitUrl(
   context: RuntimeGitContext,
   args: { sha: string }
 ): Promise<string | null> {
+  if (isRuntimeGitMemberContext(context)) {
+    return callRuntimeGitMemberRpc(
+      context,
+      'git.remoteCommitUrl',
+      { sha: args.sha },
+      { timeoutMs: 15_000 }
+    )
+  }
   const target = context.target
   if (target.kind === 'local' || !context.worktreeId) {
     return window.api.git.remoteCommitUrl({

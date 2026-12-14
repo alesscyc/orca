@@ -5,6 +5,8 @@ import { GIT_LOCAL_BASE_BRANCH_SYNC_METHODS } from './git-local-base-branch-sync
 import { GIT_COMMIT_MESSAGE_GENERATION_METHODS } from './git-commit-message-generation-methods'
 import { GIT_BRANCH_METHODS } from './git-branch-methods'
 import { GIT_DIFF_METHODS } from './git-diff-methods'
+import { GIT_HISTORY_METHODS } from './git-history-methods'
+import { gitCommandsFor } from './git-member-scope'
 import {
   GitAbortOperation,
   GitBranchCompare,
@@ -14,16 +16,12 @@ import {
   GitCheckIgnored,
   GitCheckout,
   GitCommit,
-  GitCommitCompare,
   GitContinueRebase,
   GitFilePath,
   GitResolveConflict,
   GitForkSync,
-  GitHistory,
-  GitRefs,
   GitPush,
   GitRebaseFromBase,
-  GitRemoteCommitUrl,
   GitRemoteFileUrl,
   GitTargetedRemote,
   WorktreeSelector
@@ -31,6 +29,7 @@ import {
 
 export const GIT_METHODS = [
   ...GIT_STATUS_METHODS,
+  ...GIT_HISTORY_METHODS,
   ...GIT_LOCAL_BASE_BRANCH_SYNC_METHODS,
   defineMethod({
     name: 'git.checkIgnored',
@@ -39,29 +38,6 @@ export const GIT_METHODS = [
     params: GitCheckIgnored,
     handler: async (params, { runtime }) =>
       runtime.checkRuntimeGitIgnoredPaths(params.worktree, params.paths)
-  }),
-  defineMethod({
-    name: 'git.refs',
-    permission: 'workspace',
-    share: 'not-shared',
-    params: GitRefs,
-    handler: async (params, { runtime }) => runtime.getRuntimeGitRefs(params.worktree, params.query)
-  }),
-  defineMethod({
-    name: 'git.history',
-    permission: 'workspace',
-    share: 'not-shared',
-    params: GitHistory,
-    handler: async (params, { runtime }) =>
-      runtime.getRuntimeGitHistory(params.worktree, {
-        limit: params.limit,
-        baseRef: params.baseRef,
-        branchOnly: params.branchOnly,
-        branchListOnly: params.branchListOnly,
-        refs: params.refs,
-        historyToken: params.historyToken,
-        skip: params.skip
-      })
   }),
   defineMethod({
     name: 'git.mutationInFlight',
@@ -121,7 +97,11 @@ export const GIT_METHODS = [
     share: 'not-shared',
     params: GitCheckout,
     handler: async (params, { runtime }) =>
-      runtime.checkoutRuntimeGitBranch(params.worktree, params.branch, params.detached)
+      (await gitCommandsFor(runtime, params)).checkoutRuntimeGitBranch(
+        params.worktree,
+        params.branch,
+        params.detached
+      )
   }),
   defineMethod({
     name: 'git.localBranches',
@@ -139,14 +119,6 @@ export const GIT_METHODS = [
     params: GitBranchCompare,
     handler: async (params, { runtime }) =>
       runtime.getRuntimeGitBranchCompare(params.worktree, params.baseRef, params.admissionTier)
-  }),
-  defineMethod({
-    name: 'git.commitCompare',
-    permission: 'workspace',
-    share: 'not-shared',
-    params: GitCommitCompare,
-    handler: async (params, { runtime }) =>
-      runtime.getRuntimeGitCommitCompare(params.worktree, params.commitId)
   }),
   defineMethod({
     name: 'git.upstreamStatus',
@@ -289,13 +261,5 @@ export const GIT_METHODS = [
     params: GitRemoteFileUrl,
     handler: async ({ worktree, relativePath, line, endLine }, { runtime }) =>
       runtime.getRuntimeGitRemoteFileUrl(worktree, relativePath, line, endLine)
-  }),
-  defineMethod({
-    name: 'git.remoteCommitUrl',
-    permission: 'workspace',
-    share: 'not-shared',
-    params: GitRemoteCommitUrl,
-    handler: async (params, { runtime }) =>
-      runtime.getRuntimeGitRemoteCommitUrl(params.worktree, params.sha)
   })
 ]

@@ -28,6 +28,7 @@ import {
 } from '../listing/split-open'
 import type { GitHistoryCommitAction } from './git-history-commit-context-menu'
 import { openWorkspaceBrowserTab } from '@/lib/browser/workspace/workspace-browser-tab-open'
+import type { GitWorkspaceMember } from '../../../../../../shared/editor/views/editor-tab-view-types'
 
 const EMPTY_BRANCH_CHANGE_ENTRIES: GitBranchChangeEntry[] = []
 
@@ -51,7 +52,8 @@ export function useGitHistoryCommitActions({
   ownerConnectionId,
   resolveSplitTargetGroupId,
   isSurfaceOpen,
-  placementWorkspaceId: placementOverride
+  placementWorkspaceId: placementOverride,
+  gitMember
 }: {
   activeWorktreeId: string | null | undefined
   worktreePath: string | null
@@ -62,7 +64,10 @@ export function useGitHistoryCommitActions({
   isSurfaceOpen?: () => boolean
   /** The workspace showing the view when no source control scope provides it, e.g. a Git Graph tab. */
   placementWorkspaceId?: string
+  /** A member repository of the workspace whose history this is; `worktreePath` is its root. */
+  gitMember?: GitWorkspaceMember
 }): GitHistoryCommitActions {
+  const memberRootPath = gitMember?.rootPath
   const scope = useSourceControlScope()
   const executionHostId = scope?.executionHostId
   const placementWorkspaceId = placementOverride ?? scope?.placementWorkspaceId
@@ -75,7 +80,8 @@ export function useGitHistoryCommitActions({
     activeRepoTarget?.kind === 'environment' ? activeRepoTarget.environmentId : null,
     activeWorktreeId
       ? (sourceControlConnectionId(scope, activeWorktreeId, ownerConnectionId) ?? null)
-      : null
+      : null,
+    memberRootPath ?? null
   ])
   const generationRef = useRef<CommitCompareGeneration>({
     key: generationKey,
@@ -107,13 +113,14 @@ export function useGitHistoryCommitActions({
             target: requireGitOwnerTarget(activeRepoTarget),
             worktreeId: activeWorktreeId,
             worktreePath,
-            connectionId
+            connectionId,
+            ...(memberRootPath ? { memberRootPath } : {})
           },
           item.id
         )
       )
     },
-    [activeRepoTarget, activeWorktreeId, scope, worktreePath, ownerConnectionId]
+    [activeRepoTarget, activeWorktreeId, scope, worktreePath, ownerConnectionId, memberRootPath]
   )
 
   const loadCommitFiles = useCallback(
@@ -144,7 +151,12 @@ export function useGitHistoryCommitActions({
               compare.entries,
               item.subject,
               item.message,
-              { placementWorkspaceId, runtimeEnvironmentId, executionHostId }
+              {
+                placementWorkspaceId,
+                runtimeEnvironmentId,
+                executionHostId,
+                ...(gitMember ? { gitMember } : {})
+              }
             )
         },
         (error) => toast.error(commitDiffErrorMessage(error))
@@ -152,6 +164,7 @@ export function useGitHistoryCommitActions({
     },
     [
       activeWorktreeId,
+      gitMember,
       isSurfaceOpen,
       loadCommitCompare,
       placementWorkspaceId,
@@ -193,12 +206,14 @@ export function useGitHistoryCommitActions({
           placementWorkspaceId,
           executionHostId,
           runtimeEnvironmentId,
-          preview: shouldOpenSourceControlRowAsPreview(event, targetGroupId)
+          preview: shouldOpenSourceControlRowAsPreview(event, targetGroupId),
+          ...(gitMember ? { gitMember } : {})
         }
       )
     },
     [
       activeWorktreeId,
+      gitMember,
       placementWorkspaceId,
       executionHostId,
       resolveSplitTargetGroupId,
@@ -238,7 +253,8 @@ export function useGitHistoryCommitActions({
             target: requireGitOwnerTarget(activeRepoTarget),
             worktreeId: activeWorktreeId,
             worktreePath,
-            connectionId: sourceControlConnectionId(scope, activeWorktreeId, ownerConnectionId)
+            connectionId: sourceControlConnectionId(scope, activeWorktreeId, ownerConnectionId),
+            ...(memberRootPath ? { memberRootPath } : {})
           },
           { sha: item.id }
         )
@@ -288,9 +304,17 @@ export function useGitHistoryCommitActions({
       if (!activeWorktreeId) {
         return
       }
-      void explainCommitWithDefaultAgent(activeWorktreeId, item)
+      void explainCommitWithDefaultAgent(activeWorktreeId, item, memberRootPath)
     },
-    [activeRepoTarget, activeWorktreeId, copyCommitText, scope, worktreePath, ownerConnectionId]
+    [
+      activeRepoTarget,
+      activeWorktreeId,
+      copyCommitText,
+      scope,
+      worktreePath,
+      ownerConnectionId,
+      memberRootPath
+    ]
   )
 
   return { loadCommitFiles, openHistoryCommitDiff, openCommitFile, handleCommitAction }

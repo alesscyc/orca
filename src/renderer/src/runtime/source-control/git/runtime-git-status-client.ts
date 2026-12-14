@@ -11,6 +11,7 @@ import type {
 } from '../../../../../shared/git/status/git-status-types'
 import type { WorktreeAtRiskLocalFiles } from '../../../../../shared/worktree/removal/at-risk-local-files'
 import { resolveLocalWorktreePath, type RuntimeGitContext } from './runtime-git-client-context'
+import { callRuntimeGitMemberRpc, isRuntimeGitMemberContext } from './runtime-git-member-call'
 import { callRuntimeRpc } from '../../rpc/calls/runtime-rpc-call'
 import { toRuntimeWorktreeSelector } from '../../rpc/targets/runtime-worktree-selector'
 
@@ -223,6 +224,9 @@ export async function getRuntimeGitRefs(
   context: RuntimeGitContext,
   query?: string
 ): Promise<GitHistoryItemRef[]> {
+  if (isRuntimeGitMemberContext(context)) {
+    return callRuntimeGitMemberRpc(context, 'git.refs', { query }, { timeoutMs: 15_000 })
+  }
   if (context.target.kind === 'local' || !context.worktreeId) {
     return window.api.git.refs({
       worktreePath: resolveLocalWorktreePath(context),
@@ -243,6 +247,9 @@ export async function getRuntimeGitHistory(
   /** `wakeWslDistro`: Refresh, a user act that may start a stopped WSL distro. Local only. */
   { wakeWslDistro, ...options }: GitHistoryOptions & { wakeWslDistro?: boolean } = {}
 ): Promise<GitHistoryResult> {
+  if (isRuntimeGitMemberContext(context)) {
+    return callRuntimeGitMemberRpc(context, 'git.history', options, { timeoutMs: 15_000 })
+  }
   const target = context.target
   if (target.kind === 'local' || !context.worktreeId) {
     return window.api.git.history({

@@ -1,5 +1,6 @@
 import path from 'node:path'
 import type { TaskFolderMemberCheckout } from '../../../../shared/project/task-folder/task-folder-types'
+import { normalizeRuntimePathForIdentity } from '../../../../shared/file-access/runtime-path-identity'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import { resolveHostTaskFolderTarget, type HostTaskFolderStore } from './host-task-folder-target'
 import { assertRealGitCheckout, authorizedRoots } from './task-folder-checkout-authorization'
@@ -37,8 +38,11 @@ export function findGitMemberAtRoot(
   members: readonly TaskFolderMemberCheckout[] | undefined,
   memberRootPath: string
 ): TaskFolderMemberCheckout | undefined {
-  const targetPath = path.resolve(memberRootPath)
-  return members?.find(
-    (entry) => entry.kind === 'git' && path.resolve(entry.checkoutPath) === targetPath
-  )
+  // Windows paths (not WSL tails) are case-insensitive; POSIX names compare exactly.
+  const key = (value: string) => {
+    const resolved = path.resolve(value)
+    return process.platform === 'win32' ? normalizeRuntimePathForIdentity(resolved) : resolved
+  }
+  const targetPath = key(memberRootPath)
+  return members?.find((entry) => entry.kind === 'git' && key(entry.checkoutPath) === targetPath)
 }

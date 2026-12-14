@@ -1,4 +1,5 @@
 import { defineMethod } from '../../../core'
+import { gitCommandsFor } from './git-member-scope'
 import {
   remoteRpcContentBudget,
   remoteRpcResultExceedsContentBudget
@@ -57,7 +58,7 @@ export const GIT_DIFF_METHODS = [
     share: 'not-shared',
     params: GitCommitDiff,
     handler: async (params, { runtime, clientKind, requestId }) =>
-      runtime.getRuntimeGitCommitDiff(
+      (await gitCommandsFor(runtime, params)).getRuntimeGitCommitDiff(
         params.worktree,
         {
           commitOid: params.commitOid,

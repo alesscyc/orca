@@ -17,12 +17,16 @@ import {
   toSourceControlRowOpenEvent
 } from '../listing/split-open'
 import { taskFolderMemberEntries } from './task-folder-member-entries'
+import { useSourceControlScope } from './worktree-scope'
+import { RepoGitGraphButton } from '../sync/repo-git-graph-button'
 
 const NO_BRANCH_ROW_KEYS: readonly string[] = []
 
 type TaskFolderRepoCardProps = {
   route: TaskFolderSourceControlRoute
   taskFolderRoot: string
+  /** The workspace's own checkout; its card opens the workspace's Git Graph tab. */
+  anchorCheckoutPath: string
   isMac: boolean
   repo: MultiRepoRepositoryStatus
   showIncludeToggle: boolean
@@ -52,6 +56,7 @@ function statusDecorationColor(statusChar: string): string {
 export function TaskFolderRepoCard({
   route,
   taskFolderRoot,
+  anchorCheckoutPath,
   isMac,
   repo,
   showIncludeToggle,
@@ -62,6 +67,7 @@ export function TaskFolderRepoCard({
   onPushAndPr
 }: TaskFolderRepoCardProps): React.JSX.Element {
   const t = useTranslate()
+  const placementWorkspaceId = useSourceControlScope()?.placementWorkspaceId ?? route.worktreeId
   const [expandedOverride, setExpandedOverride] = useState<boolean | null>(null)
   const isExpanded = expandedOverride ?? defaultExpanded
   const { basePath, entries } = useMemo(
@@ -130,6 +136,15 @@ export function TaskFolderRepoCard({
             {t('sourceControl.multiRepo.pushPr', 'Push & PR')}
           </TooltipContent>
         </Tooltip>
+
+        <RepoGitGraphButton
+          worktreeId={route.worktreeId}
+          member={{ rootPath: repo.rootPath, displayName: repo.displayName }}
+          anchorCheckoutPath={anchorCheckoutPath || undefined}
+          placementWorkspaceId={placementWorkspaceId}
+          repoError={repo.error}
+          isMac={isMac}
+        />
 
         <span className="min-w-4 shrink-0 text-right text-2xs font-medium tabular-nums text-muted-foreground">
           {repo.changes.length}

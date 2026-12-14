@@ -376,6 +376,7 @@ export function TaskFolderUnifiedSourceControl({
               key={`${route.worktreeId}:${focusedRepo.rootPath}`}
               route={route}
               taskFolderRoot={taskFolderRoot}
+              anchorCheckoutPath={anchorCheckoutPath}
               isMac={isMac}
               repo={focusedRepo}
               showIncludeToggle={false}
@@ -394,6 +395,7 @@ export function TaskFolderUnifiedSourceControl({
                   key={repo.rootPath}
                   route={route}
                   taskFolderRoot={taskFolderRoot}
+                  anchorCheckoutPath={anchorCheckoutPath}
                   isMac={isMac}
                   repo={repo}
                   showIncludeToggle

@@ -1,6 +1,7 @@
 import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import { editorTabFileName } from '../../../../../../shared/workspace-layout/editor-tabs/editor-tab-file-name'
 import { translate } from '@/i18n/i18n'
+import { gitGraphTitle } from '@/lib/source-control/graph/git-graph-target'
 import type { Translate } from '@/i18n/use-translate'
 
 type EditorLabelVariant = 'fileName' | 'relativePath' | 'fullPath'
@@ -49,7 +50,7 @@ export function getEditorDisplayLabel(
   }
 
   if (file.mode === 'git-graph') {
-    return t('gitGraph.title', 'Git Graph')
+    return gitGraphTitle(file.gitMember, t)
   }
   if (file.mode === 'check-details') {
     return file.checkRunDetails?.check.name ?? getBaseLabel(file, variant)

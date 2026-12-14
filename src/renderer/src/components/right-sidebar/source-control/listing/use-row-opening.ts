@@ -22,6 +22,24 @@ import {
   type SourceControlRowOpenEvent
 } from './split-open'
 
+/** Modifier-click opens a right split in `placementId`, preserving the current pane. */
+export function resolveSourceControlSplitTargetGroupId(
+  placementId: string,
+  event: SourceControlRowOpenEvent | undefined,
+  isMac: boolean
+): string | undefined {
+  if (!event || !isSourceControlSplitOpenModifier(event, isMac)) {
+    return undefined
+  }
+  const state = useAppStore.getState()
+  const sourceGroupId =
+    state.activeGroupIdByWorktree[placementId] ?? state.groupsByWorktree[placementId]?.[0]?.id
+  if (!sourceGroupId) {
+    return undefined
+  }
+  return state.createEmptySplitGroup(placementId, sourceGroupId, 'right') ?? undefined
+}
+
 export function useSourceControlRowOpening({
   isMac,
   activeWorktreeId,
@@ -45,25 +63,10 @@ export function useSourceControlRowOpening({
   const placementId = placementWorkspaceId ?? activeWorktreeId
   const runtimeEnvironmentId = sourceControlScopeRuntimeEnvironmentId(scope)
 
-  // Modifier-click opens a right split to preserve the current pane.
   const resolveSplitTargetGroupId = useCallback(
-    (event?: SourceControlRowOpenEvent): string | undefined => {
-      if (!event || !activeWorktreeId || !isSourceControlSplitOpenModifier(event, isMac)) {
-        return undefined
-      }
-      const state = useAppStore.getState()
-      const sourceGroupId =
-        state.activeGroupIdByWorktree[placementId ?? activeWorktreeId] ??
-        state.groupsByWorktree[placementId ?? activeWorktreeId]?.[0]?.id
-      if (!sourceGroupId) {
-        return undefined
-      }
-      return (
-        state.createEmptySplitGroup(placementId ?? activeWorktreeId, sourceGroupId, 'right') ??
-        undefined
-      )
-    },
-    [placementId, activeWorktreeId, isMac]
+    (event?: SourceControlRowOpenEvent): string | undefined =>
+      placementId ? resolveSourceControlSplitTargetGroupId(placementId, event, isMac) : undefined,
+    [placementId, isMac]
   )
 
   // Use a primitive signature so unrelated store writes do not rerender; return null for non-editor tabs.

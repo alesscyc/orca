@@ -9,7 +9,14 @@ export function acquireCombinedDiffSectionOperation(file: OpenFile, sectionPath:
     filePath: joinGitFilePath(file.filePath, sectionPath),
     worktreePath: file.filePath
   })
-  return { ...operation, context: { ...operation.context, worktreePath: file.filePath } }
+  return {
+    ...operation,
+    context: {
+      ...operation.context,
+      worktreePath: file.filePath,
+      ...(file.gitMember ? { memberRootPath: file.gitMember.rootPath } : {})
+    }
+  }
 }
 
 /** Mixed local/SSH folder workspaces need child-repo path ownership to route section reads to the correct host. */

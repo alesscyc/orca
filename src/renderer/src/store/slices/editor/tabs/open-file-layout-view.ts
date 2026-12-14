@@ -15,7 +15,8 @@ const DIFF_VIEW_FIELDS = [
   'branchEntriesSnapshot',
   'commitEntriesSnapshot',
   'uncommittedEntriesSnapshot',
-  'skippedConflicts'
+  'skippedConflicts',
+  'gitMember'
 ] as const satisfies readonly (keyof OpenFile)[]
 
 function editorTabViewOf(file: OpenFile): EditorTabView | null {
@@ -32,7 +33,7 @@ function editorTabViewOf(file: OpenFile): EditorTabView | null {
     case 'conflict-review':
       return { mode: 'conflict-review', ...pickStoredFields(file, ['conflictReview']) }
     case 'git-graph':
-      return { mode: 'git-graph' }
+      return { mode: 'git-graph', ...pickStoredFields(file, ['gitMember']) }
     case 'pull-request':
       return { mode: 'pull-request' }
     case 'check-details':

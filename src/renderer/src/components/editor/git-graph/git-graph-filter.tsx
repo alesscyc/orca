@@ -13,12 +13,14 @@ import type {
   GitHistoryRefs
 } from '../../../../../shared/git/history/git-history-types'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import type { GitWorkspaceMember } from '../../../../../shared/editor/views/editor-tab-view-types'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { readGitCommandFailureMessage } from '@/components/right-sidebar/source-control/commit/git-command-failure-message'
 
 type GitGraphFilterProps = {
   worktreeId: string
   executionHostId?: ExecutionHostId
+  member?: GitWorkspaceMember
   filter: GitHistoryRefs
   supported: boolean | undefined
   onChange: (refs: GitHistoryRefs) => void
@@ -27,7 +29,7 @@ type RefRequests = { running: boolean; pending?: () => Promise<void> }
 
 export function GitGraphFilter(props: GitGraphFilterProps) {
   const requests = useRef<RefRequests>({ running: false })
-  const scope = useGitGraphScope(props.worktreeId, props.executionHostId)
+  const scope = useGitGraphScope(props.worktreeId, props.executionHostId, props.member)
   const owner = JSON.stringify([props.worktreeId, scope?.route, scope?.worktree.path])
   return <GitGraphFilterForOwner key={owner} {...props} owner={owner} requests={requests} />
 }
@@ -35,6 +37,7 @@ export function GitGraphFilter(props: GitGraphFilterProps) {
 function GitGraphFilterForOwner({
   worktreeId,
   executionHostId,
+  member,
   filter,
   supported,
   onChange,
@@ -62,7 +65,7 @@ function GitGraphFilterForOwner({
   useEffect(() => {
     let live = true
     setProbe({ owner, capable: null })
-    const scope = gitGraphScope(worktreeId, undefined, executionHostId)
+    const scope = gitGraphScope(worktreeId, undefined, executionHostId, member)
     if (scope) {
       void (
         scope.target.kind === 'local'
@@ -82,7 +85,7 @@ function GitGraphFilterForOwner({
     return () => {
       live = false
     }
-  }, [worktreeId, owner, executionHostId])
+  }, [worktreeId, owner, executionHostId, member])
   useEffect(() => {
     if (!pickerOpen || !capable) {
       return
@@ -109,20 +112,12 @@ function GitGraphFilterForOwner({
     }
     const timeout = setTimeout(() => {
       queue.pending = async () => {
-        const scope = gitGraphScope(worktreeId, undefined, executionHostId)
+        const scope = gitGraphScope(worktreeId, undefined, executionHostId, member)
         if (!live || !scope) {
           return
         }
         try {
-          const rows = await getRuntimeGitRefs(
-            {
-              target: scope.target,
-              worktreeId,
-              worktreePath: scope.worktree.path,
-              connectionId: scope.connectionId ?? undefined
-            },
-            query
-          )
+          const rows = await getRuntimeGitRefs(scope.gitContext, query)
           if (live) {
             setSearch({ owner, query, refs: rows })
           }
@@ -139,7 +134,7 @@ function GitGraphFilterForOwner({
       queue.pending = undefined
       clearTimeout(timeout)
     }
-  }, [worktreeId, owner, query, pickerOpen, capable, executionHostId, requests])
+  }, [worktreeId, owner, query, pickerOpen, capable, executionHostId, member, requests])
   const apply = (refs = draftRefs) => {
     const next = Array.isArray(refs) && !refs.length ? 'all' : refs
     if (draft !== undefined && JSON.stringify(next) !== JSON.stringify(filter)) {

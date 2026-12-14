@@ -5,6 +5,7 @@ import { getEditorDisplayLabel } from './editor-labels'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { isVirtualEditorFile } from '@/store/slices/editor/tabs/editor-tab-content-type'
+import { gitGraphTitle } from '@/lib/source-control/graph/git-graph-target'
 
 export type EditorHeaderCopyState = {
   copyText: string | null
@@ -40,10 +41,10 @@ export function getEditorHeaderCopyState(
 
   if (file.mode === 'git-graph') {
     return {
-      copyText: null,
-      copyToastLabel: '',
-      pathLabel: t('gitGraph.title', 'Git Graph'),
-      pathTitle: t('gitGraph.title', 'Git Graph')
+      copyText: file.gitMember?.rootPath ?? null,
+      copyToastLabel: file.gitMember ? t('gitGraph.repoPathCopied', 'Repository path copied') : '',
+      pathLabel: gitGraphTitle(file.gitMember, t),
+      pathTitle: file.gitMember?.rootPath ?? gitGraphTitle(undefined, t)
     }
   }
   if (file.mode === 'check-details') {

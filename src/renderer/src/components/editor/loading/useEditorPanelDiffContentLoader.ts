@@ -170,7 +170,8 @@ export function useEditorPanelDiffContentLoader({
                           target: fileTarget,
                           worktreeId: file.worktreeId,
                           worktreePath,
-                          connectionId
+                          connectionId,
+                          ...(file.gitMember ? { memberRootPath: file.gitMember.rootPath } : {})
                         },
                         {
                           commitOid: commitCompare.commitOid,

@@ -97,7 +97,7 @@ function isLocalWindowsPathLike(value: string, treatForwardDoubleSlashAsUnc: boo
   )
 }
 
-function normalizePathForComparison(
+export function normalizePathForComparison(
   rawValue: string,
   foldUnicode: boolean,
   treatForwardDoubleSlashAsUnc: boolean

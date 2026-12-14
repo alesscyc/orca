@@ -1,8 +1,9 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { isPathInsideOrEqual } from '../../../../shared/file-access/cross-platform-path'
-import { findGitMemberAtRoot } from '../../workspaces/task-folder/companion-git-member'
-import { assertRealGitCheckout } from '../../workspaces/task-folder/task-folder-checkout-authorization'
+import {
+  authorizeRuntimeTaskFolderGitMember,
+  isRealPathInsideOrEqual
+} from './runtime-git-member-root'
 import type {
   GitBranchCompareResult,
   GitCommitCompareResult,
@@ -33,29 +34,15 @@ async function effectiveTaskFolderGitMemberRoot(
   memberRoot: string,
   relativePaths: readonly string[]
 ): Promise<string> {
-  const members = target.worktree.taskFolderRoot
-    ? target.worktree.taskFolderMembers
-    : host.resolveTaskFolderTarget?.(target.worktree.id)?.members
-  const member = findGitMemberAtRoot(members, memberRoot)
-  if (!member) {
-    throw new Error('Access denied: not a Git member of this Task Folder')
-  }
-  // No roots means nothing is authorized: a host must say where its checkouts may live.
-  await assertRealGitCheckout(member.checkoutPath, (await host.getAuthorizedRoots?.()) ?? [])
-  const realRoot = await fs.realpath(member.checkoutPath)
-  if (target.worktree.taskFolderRoot) {
-    const realTaskFolderRoot = await fs.realpath(target.worktree.taskFolderRoot)
-    if (!isPathInsideOrEqual(realTaskFolderRoot, realRoot)) {
-      throw new Error('Access denied: member checkout leaves the Task Folder')
-    }
-  }
+  const checkoutPath = await authorizeRuntimeTaskFolderGitMember(host, target, memberRoot)
+  const realRoot = await fs.realpath(checkoutPath)
   for (const relativePath of relativePaths) {
-    const real = await realpathOfDeepestExisting(path.join(member.checkoutPath, relativePath))
-    if (!isPathInsideOrEqual(realRoot, real)) {
+    const real = await realpathOfDeepestExisting(path.join(checkoutPath, relativePath))
+    if (!isRealPathInsideOrEqual(realRoot, real)) {
       throw new Error('Access denied: path leaves the Task Folder member checkout')
     }
   }
-  return member.checkoutPath
+  return checkoutPath
 }
 
 // A deleted or not-yet-created file still has to resolve through its existing parent folders.

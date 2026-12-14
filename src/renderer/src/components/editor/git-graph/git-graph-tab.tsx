@@ -21,19 +21,29 @@ import { GitGraphRow } from './git-graph-row'
 import { useAppStore } from '@/store'
 import { editorTabWorkspace } from '@/store/slices/editor/tabs/workspace-editor-files'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import type { GitWorkspaceMember } from '../../../../../shared/editor/views/editor-tab-view-types'
 
 const sameGroup = () => undefined
 // About 200px of rows, so scrolling fetches before the end shows.
 const PAGE_AHEAD_ROWS = 8
 
-export function GitGraphTab({ worktreeId, tabId }: { worktreeId: string; tabId: string }) {
+export function GitGraphTab({
+  worktreeId,
+  tabId,
+  member
+}: {
+  worktreeId: string
+  tabId: string
+  /** A member repository of the workspace, from the tab's file. */
+  member?: GitWorkspaceMember
+}) {
   const t = useTranslate()
   // A folder workspace can show a child worktree's graph; its diffs belong next to it.
   const placementWorkspaceId = useAppStore((state) =>
     editorTabWorkspace(state.unifiedTabsByWorktree, tabId)
   )
   const intlLocale = useIntlLocale()
-  const history = useGitGraphHistory(worktreeId)
+  const history = useGitGraphHistory(worktreeId, member)
   const { result, scope, selectedId, revealId, controller, loading } = history
   const commitActionSupport = useGitCommitActionsSupport(
     scope?.target ?? null,
@@ -96,16 +106,18 @@ export function GitGraphTab({ worktreeId, tabId }: { worktreeId: string; tabId: 
     }
   }, [revealIndex, revealRow, controller])
   // Switching to another tab unmounts this view; only closing Git Graph cancels a pending Open diff.
+  const graphFileId = controller.identity.tabId
   const isGraphOpen = useCallback(
     () =>
       useAppStore
         .getState()
-        .openFiles.some((file) => file.worktreeId === worktreeId && file.mode === 'git-graph'),
-    [worktreeId]
+        .openFiles.some((file) => file.id === graphFileId && file.mode === 'git-graph'),
+    [graphFileId]
   )
   const actions = useGitHistoryCommitActions({
     activeWorktreeId: worktreeId,
     worktreePath: scope?.worktree.path ?? null,
+    gitMember: scope?.member,
     activeRepoTarget: scope?.target ?? null,
     ownerConnectionId: scope?.connectionId,
     resolveSplitTargetGroupId: sameGroup,
@@ -118,6 +130,7 @@ export function GitGraphTab({ worktreeId, tabId }: { worktreeId: string; tabId: 
         <GitGraphFilter
           worktreeId={worktreeId}
           executionHostId={history.controller.executionHostId}
+          member={controller.member}
           filter={history.filter}
           supported={gitGraphFilterSupported(result)}
           onChange={history.changeFilter}

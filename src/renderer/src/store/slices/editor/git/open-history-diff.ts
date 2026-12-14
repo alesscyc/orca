@@ -16,6 +16,7 @@ import {
   openWorkspaceEditorItem,
   removeEditorStateForReplacedPreview
 } from '../tabs/workspace-editor-item'
+import { gitMemberIdSuffix } from '@/lib/source-control/graph/git-graph-target'
 
 export function createOpenHistoryDiff(
   set: EditorSet,
@@ -53,6 +54,7 @@ export function createOpenHistoryDiff(
             skippedConflicts: undefined,
             conflictReview: undefined,
             isPreview: updatedPreview,
+            ...(options?.gitMember ? { gitMember: options.gitMember } : {}),
             ...contentOwner
           })
           return {
@@ -114,7 +116,7 @@ export function createOpenHistoryDiff(
       const contentOwner = editorOpenOwner(get(), worktreeId, options)
       const commitCompare = toCommitCompareSnapshot(compare)
       const id = qualifyEditorContentId(
-        `${worktreeId}::diff::commit::${commitCompare.compareVersion}::${entry.path}`,
+        `${worktreeId}${gitMemberIdSuffix(options?.gitMember)}::diff::commit::${commitCompare.compareVersion}::${entry.path}`,
         contentOwner.runtimeEnvironmentId,
         contentOwner.operationProvenance?.generation.route.executionHostId ?? undefined
       )
@@ -163,6 +165,7 @@ export function createOpenHistoryDiff(
           skippedConflicts: undefined,
           conflictReview: undefined,
           isPreview: isPreview || undefined,
+          ...(options?.gitMember ? { gitMember: options.gitMember } : {}),
           ...contentOwner
         }
         if (isPreview) {

@@ -32,6 +32,7 @@ export const longGitErrorScenario = defineFixture({
     <TaskFolderRepoCard
       route={route}
       taskFolderRoot="/home/dev/workspaces/acme_platform"
+      anchorCheckoutPath=""
       isMac={false}
       repo={repo}
       showIncludeToggle={false}
@@ -104,6 +105,7 @@ export const activeStagedRowScenario = defineFixture({
     <TaskFolderRepoCard
       route={route}
       taskFolderRoot={TASK_ROOT}
+      anchorCheckoutPath=""
       isMac={false}
       repo={dirtyRepo}
       showIncludeToggle
