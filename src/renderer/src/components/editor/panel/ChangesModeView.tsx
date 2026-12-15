@@ -86,6 +86,7 @@ export function ChangesModeView({
           key={viewStateScopeId}
           modelKey={diffViewStateKey}
           modelOwnerKey={activeFile.id}
+          viewStateId={viewStateScopeId}
           originalModelKey={originalModelKey}
           originalContent={dc.originalContent}
           modifiedContent={modifiedContent}

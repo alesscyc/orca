@@ -1,6 +1,7 @@
 import { deliverLocalMessage } from '../external-conversations/local-connector-admission'
 // Bridges TelegramRouter events to ExternalConversationSeam, live status, inline buttons & outbox.
 import type { Bot } from '../../shared/bot-types'
+import type { ConnectorAsker } from '../../shared/connectors/connector-cloud-contract'
 import type { ConnectorReplyJournal } from '../connector-cloud/connector-reply-outbox'
 import type {
   ConversationEvent,
@@ -122,7 +123,7 @@ export class TelegramBridge {
       client,
       routed.message,
       routed.target,
-      [routed.contextBlock, routed.text],
+      [routed.text],
       () => this.deps.stateStore.claimMessage(telegramBotId, noticeKey, this.now()),
       { agent: routed.bot.agent, ensureChat: () => this.deps.host().chat?.ensure() }
     )
@@ -143,13 +144,13 @@ export class TelegramBridge {
       kind: routed.isDm ? ('direct_message' as const) : ('group_message' as const),
       id: message.chat.title ?? `@${routed.botRef.botUsername}`
     }
-    const asker = {
+    const asker: ConnectorAsker = {
       userId: routed.senderId,
       name: routed.senderName,
       role: routed.role,
       place,
       text,
-      context: []
+      context: routed.context
     }
     const reply = { account: telegramReplyAccount(target.telegramBotId) }
     const host = this.deps.host()
@@ -290,6 +291,8 @@ export class TelegramBridge {
       const posted = await postTelegramPrompt(client, target, externalId, event.prompt)
       if (posted) {
         this.prompts.set(posted.token, posted.entry)
+        const { messageId } = posted.entry
+        await this.deps.stateStore.addMessageToThread(target.telegramBotId, externalId, messageId)
       }
     } else if (event.kind === 'turn-ended') {
       await handleTelegramTurnEndReply({

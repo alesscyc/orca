@@ -19,6 +19,7 @@ import { GitGraphDetails } from './git-graph-details'
 import { useGitGraphWorkspaces } from './git-graph-ref-menu'
 import { GitGraphRow } from './git-graph-row'
 import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { editorTabWorkspace } from '@/store/slices/editor/tabs/workspace-editor-files'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { GitWorkspaceMember } from '../../../../../shared/editor/views/editor-tab-view-types'
@@ -39,8 +40,8 @@ export function GitGraphTab({
 }) {
   const t = useTranslate()
   // A folder workspace can show a child worktree's graph; its diffs belong next to it.
-  const placementWorkspaceId = useAppStore((state) =>
-    editorTabWorkspace(state.unifiedTabsByWorktree, tabId)
+  const placementWorkspaceId = useAppStoreKey('unifiedTabsByWorktree', (unifiedTabsByWorktree) =>
+    editorTabWorkspace(unifiedTabsByWorktree, tabId)
   )
   const intlLocale = useIntlLocale()
   const history = useGitGraphHistory(worktreeId, member)
