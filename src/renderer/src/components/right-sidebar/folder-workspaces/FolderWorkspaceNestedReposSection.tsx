@@ -18,36 +18,44 @@ export function FolderWorkspaceNestedReposSection({
   folderWorkspace,
   refreshTick
 }: FolderWorkspaceNestedReposSectionProps): React.JSX.Element | null {
-  const [snapshot, setSnapshot] = useState<MultiRepoWorkspaceStatusSnapshot | null>(null)
+  const [read, setRead] = useState<{
+    folderPath: string
+    snapshot: MultiRepoWorkspaceStatusSnapshot | null
+  } | null>(null)
+  const [graphRefreshTick, setGraphRefreshTick] = useState(0)
   const workspaceId = folderWorkspaceKey(folderWorkspace.id)
+  const triggerRefresh = useCallback(() => setGraphRefreshTick((n) => n + 1), [])
 
   const isLocalFolder =
     !folderWorkspace.connectionId &&
     (!folderWorkspace.executionHostId ||
       folderWorkspace.executionHostId === LOCAL_EXECUTION_HOST_ID)
-
-  const loadStatus = useCallback(async (): Promise<void> => {
-    if (!isLocalFolder) {
-      setSnapshot(null)
-      return
-    }
-    try {
-      const next = await window.api.projects.getMultiRepoStatus({
-        workspaceRoot: folderWorkspace.folderPath,
-        explicitMembers: folderWorkspace.taskFolderMembers,
-        discoverNested: true
-      })
-      setSnapshot(next)
-    } catch {
-      setSnapshot(null)
-    }
-  }, [isLocalFolder, folderWorkspace.folderPath, folderWorkspace.taskFolderMembers])
+  const { folderPath, taskFolderMembers } = folderWorkspace
+  const snapshot = isLocalFolder && read?.folderPath === folderPath ? read.snapshot : null
 
   useEffect(() => {
-    void loadStatus()
-  }, [loadStatus, refreshTick])
+    if (!isLocalFolder) {
+      return
+    }
+    let active = true
+    const settle = (next: MultiRepoWorkspaceStatusSnapshot | null): void => {
+      if (active) {
+        setRead({ folderPath, snapshot: next })
+      }
+    }
+    void window.api.projects
+      .getMultiRepoStatus({
+        workspaceRoot: folderPath,
+        explicitMembers: taskFolderMembers,
+        discoverNested: true
+      })
+      .then(settle, () => settle(null))
+    return () => {
+      active = false
+    }
+  }, [isLocalFolder, folderPath, taskFolderMembers, refreshTick, graphRefreshTick])
 
-  useMultiRepoStatusRefresh(workspaceId, loadStatus)
+  useMultiRepoStatusRefresh(workspaceId, triggerRefresh)
 
   if (!snapshot || snapshot.repositories.length === 0) {
     return null

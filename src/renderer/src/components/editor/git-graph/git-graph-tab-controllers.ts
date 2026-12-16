@@ -1,4 +1,8 @@
 import { GitGraphHistoryController } from './git-graph-history-controller'
+import {
+  disposeRegisteredGitGraphHistory,
+  registerGitGraphHistoryDisposer
+} from './git-graph-disposer-registry'
 import { gitGraphTabIdentity } from '@/lib/source-control/graph/git-graph-target'
 import type { GitWorkspaceMember } from '../../../../../shared/editor/views/editor-tab-view-types'
 
@@ -11,14 +15,20 @@ export function gitGraphHistoryForTab(
   let controller = controllers.get(id)
   if (!controller) {
     controller = new GitGraphHistoryController(worktreeId, member)
-    controllers.set(id, controller)
+    const created = controller
+    controllers.set(id, created)
+    registerGitGraphHistoryDisposer(id, () => {
+      if (controllers.get(id) === created) {
+        controllers.delete(id)
+      }
+      created.dispose()
+    })
   }
   return controller
 }
 
 export function disposeGitGraphHistory(tabId: string): void {
-  controllers.get(tabId)?.dispose()
-  controllers.delete(tabId)
+  disposeRegisteredGitGraphHistory(tabId)
 }
 
 export function setGitGraphViewport(

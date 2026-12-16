@@ -126,9 +126,7 @@ export const GIT_METHODS = [
     share: 'not-shared',
     params: GitTargetedRemote,
     handler: async (params, { runtime }) =>
-      params.pushTarget === undefined
-        ? runtime.fetchRuntimeGit(params.worktree)
-        : runtime.fetchRuntimeGit(params.worktree, params.pushTarget)
+      runtime.fetchRuntimeGit(params.worktree, params.pushTarget, params.forSync)
   }),
   defineMethod({
     name: 'git.forkSync',
@@ -144,9 +142,7 @@ export const GIT_METHODS = [
     share: 'not-shared',
     params: GitTargetedRemote,
     handler: async (params, { runtime }) =>
-      params.pushTarget === undefined
-        ? runtime.pullRuntimeGit(params.worktree)
-        : runtime.pullRuntimeGit(params.worktree, params.pushTarget)
+      runtime.pullRuntimeGit(params.worktree, params.pushTarget, params.afterFetch)
   }),
   defineMethod({
     name: 'git.fastForward',
