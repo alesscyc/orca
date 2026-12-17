@@ -36,4 +36,6 @@ export type DiffViewerProps = {
   largeDiffSaveContentAvailable?: boolean
   /** Status-bar blame for worktree diffs; dialogs and hosted reviews leave it unset. */
   gitBlame?: DiffGitBlameSource | null
+  /** Dispose the synthetic Monaco model pair on unmount for transient dialogs not owned by openFiles. */
+  disposeModelsOnUnmount?: boolean
 }
