@@ -5,7 +5,7 @@ import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import { isCanonicalPathContained } from './task-folder-symlink'
 
 /** This host's filesystem roots as configured; canonicalize with `canonicalRootsFor` before comparing. */
-export async function authorizedRoots(store: RuntimeStore): Promise<string[]> {
+export async function authorizedRoots(store: RuntimeStore): Promise<readonly string[]> {
   const { getAllowedRoots } =
     await import('../../../ipc/filesystem/access/filesystem-allowed-roots')
   return getAllowedRoots(store)

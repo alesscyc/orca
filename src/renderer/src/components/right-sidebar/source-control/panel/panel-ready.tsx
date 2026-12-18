@@ -216,6 +216,15 @@ export function SourceControlPanelReady(props: SourceControlPanelReadyProps) {
               taskFolderRoot={multiRepoTarget.taskFolderRoot}
               members={multiRepoTarget.members}
               anchorCheckoutPath={worktreePath}
+              anchorRetry={
+                model.isCommitting
+                  ? 'commit'
+                  : model.inFlightRemoteOpKind === 'push' ||
+                      model.inFlightRemoteOpKind === 'force_push' ||
+                      model.inFlightRemoteOpKind === 'publish'
+                    ? 'push'
+                    : null
+              }
               anchorContent={
                 <SourceControlPanelContent {...props} fileListHeader={fileListHeader} />
               }
