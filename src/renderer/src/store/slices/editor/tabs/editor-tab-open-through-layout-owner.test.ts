@@ -12,6 +12,7 @@ import type {
   PublishedWorkspaceLayout
 } from '../../../../../../shared/workspace-layout/published-layout/workspace-layout-published'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
+import { makeWorktree } from '../../worktrees/worktree.test-fixture'
 import type { OpenFile } from '../types/open-file'
 import type { LayoutApplyReply } from '../../../../../../shared/workspace-layout/workspace-layout-command-types'
 
@@ -50,6 +51,7 @@ vi.mock('@/store/index', async () => {
 
 const { useAppStore: store } = await import('@/store/index')
 const { openEditorTabThroughLayoutOwner } = await import('./editor-tab-open-through-layout-owner')
+const { openWorkspaceEditorItem } = await import('./workspace-editor-item')
 const { openWorkspaceLayoutFrameSync } =
   await import('@/runtime/workspace-layout/frames/workspace-layout-frame-sync')
 
@@ -185,5 +187,46 @@ describe('opening an editor tab through main', () => {
     server.close()
     frame(['tab-local'])
     expect(activateTab.mock.calls.map((call) => call[0])).toEqual(['tab-local'])
+  })
+
+  it('reuses and promotes the first tab when overlapping host_not_owned fallbacks draw the same diff', async () => {
+    const diffFile: OpenFile = {
+      id: `${WT}::diff::unstaged::src/PayrollController.cs`,
+      filePath: '/work/feature/src/PayrollController.cs',
+      relativePath: 'src/PayrollController.cs',
+      worktreeId: WT,
+      language: 'csharp',
+      isDirty: false,
+      mode: 'diff',
+      diffSource: 'unstaged',
+      isPreview: true
+    }
+    store.setState({
+      openFiles: [diffFile],
+      // Twin workspace (local + paired runtime share WT) routes host_not_owned through asToday.
+      worktreesByRepo: {
+        'repo-1': [
+          makeWorktree({ id: WT, repoId: 'repo-1', hostId: LOCAL_EXECUTION_HOST_ID }),
+          makeWorktree({ id: WT, repoId: 'repo-1', hostId: 'runtime:env-1' })
+        ]
+      }
+    })
+    beginLayoutFramePositions(LOCAL_LAYOUT_STREAM)
+
+    openWorkspaceEditorItem(store.getState(), diffFile.id, WT, diffFile.relativePath, 'diff', true)
+    openWorkspaceEditorItem(store.getState(), diffFile.id, WT, diffFile.relativePath, 'diff', false)
+
+    expect(rpc.replies).toHaveLength(2)
+    rpc.replies[0]?.({ ok: false, code: 'host_not_owned' })
+    rpc.replies[1]?.({ ok: false, code: 'host_not_owned' })
+    await flushMicrotasks()
+    // Promoting the reused preview tab sends promotePreviewTab, which also falls back via asToday.
+    rpc.replies[2]?.({ ok: false, code: 'host_not_owned' })
+    await flushMicrotasks()
+
+    const tabs = store.getState().unifiedTabsByWorktree[WT] ?? []
+    expect(tabs).toHaveLength(1)
+    expect(tabs[0]?.entityId).toBe(diffFile.id)
+    expect(tabs[0]?.isPreview).not.toBe(true)
   })
 })

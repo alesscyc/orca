@@ -5,6 +5,7 @@ import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/i
 import { makeTabGroup, makeUnifiedTab } from './tab-group.test-fixture'
 import { createTestStore } from '../../testing/app-store-test-fixture'
 import { makeTab } from '../../terminals/testing/terminal-tab.test-fixture'
+import { dedupeEditorTabsWithinGroups } from './tab-hydration-records'
 
 const WORKTREE = FLOATING_TERMINAL_WORKTREE_ID
 const GROUP = 'g1'
@@ -53,5 +54,74 @@ describe('startup restore of a pane whose active tab was a diff', () => {
     const group = store.getState().groupsByWorktree[WORKTREE]?.[0]
     expect(group?.tabOrder).toEqual(['t1', 't2'])
     expect(group?.activeTabId).toBe('t2')
+  })
+})
+
+describe('dedupeEditorTabsWithinGroups', () => {
+  it('deduplicates duplicate diff and conflict-review tabs per group while preserving other groups and content types', () => {
+    const diffEntity = 'wt::diff::unstaged::PayrollController.cs'
+    const conflictEntity = 'wt::conflict::PayrollController.cs'
+    const tabs: Tab[] = [
+      makeUnifiedTab({
+        id: 'd1',
+        entityId: diffEntity,
+        worktreeId: WORKTREE,
+        groupId: 'g1',
+        contentType: 'diff',
+        sortOrder: 0,
+        createdAt: 1
+      }),
+      makeUnifiedTab({
+        id: 'd2',
+        entityId: diffEntity,
+        worktreeId: WORKTREE,
+        groupId: 'g1',
+        contentType: 'diff',
+        sortOrder: 1,
+        createdAt: 2
+      }),
+      makeUnifiedTab({
+        id: 'd-split',
+        entityId: diffEntity,
+        worktreeId: WORKTREE,
+        groupId: 'g2',
+        contentType: 'diff',
+        sortOrder: 0,
+        createdAt: 3
+      }),
+      makeUnifiedTab({
+        id: 'e1',
+        entityId: diffEntity,
+        worktreeId: WORKTREE,
+        groupId: 'g1',
+        contentType: 'editor',
+        sortOrder: 2,
+        createdAt: 4
+      }),
+      makeUnifiedTab({
+        id: 'c1',
+        entityId: conflictEntity,
+        worktreeId: WORKTREE,
+        groupId: 'g1',
+        contentType: 'conflict-review',
+        sortOrder: 3,
+        createdAt: 5
+      }),
+      makeUnifiedTab({
+        id: 'c2',
+        entityId: conflictEntity,
+        worktreeId: WORKTREE,
+        groupId: 'g1',
+        contentType: 'conflict-review',
+        sortOrder: 4,
+        createdAt: 6
+      })
+    ]
+
+    const { tabs: deduped, tabIdAliasesByGroup } = dedupeEditorTabsWithinGroups(tabs)
+    expect(deduped.map((entry) => entry.id)).toEqual(['d1', 'd-split', 'e1', 'c1'])
+    expect(tabIdAliasesByGroup.get('g1')?.get('d2')).toBe('d1')
+    expect(tabIdAliasesByGroup.get('g1')?.get('c2')).toBe('c1')
+    expect(tabIdAliasesByGroup.has('g2')).toBe(false)
   })
 })

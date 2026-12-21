@@ -9,6 +9,7 @@ import { replaceablePreviewTab } from './replaceable-preview-tab'
 import { isEditorTabContentType, type EditorTabContentType } from './editor-tab-content-type'
 import { getOpenFileExecutionHostId } from '@/lib/workspace/ownership/unified-tab-host-ownership'
 import type { Tab } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
+import { workspaceRootGroupId } from '../../../../../../shared/workspace-layout/persistence/workspace-layout-minted-ids'
 import {
   openEditorTabThroughLayoutOwner,
   sendReusedEditorTabToLayoutOwner
@@ -74,6 +75,19 @@ export function openWorkspaceEditorItem(
     }
   }
   const drawHere = (id?: string): Tab | undefined => {
+    // Re-check live tabs: an earlier async open may have drawn this entity before this fallback ran.
+    const drawGroupId = resolvedGroupId ?? workspaceRootGroupId(worktreeId)
+    const existing = state.findTabForEntityInGroup?.(worktreeId, drawGroupId, fileId, contentType)
+    if (existing) {
+      if (selection !== 'none') {
+        state.activateTab?.(existing.id, {
+          worktreeId,
+          preservePreview: isPreview,
+          ...(selection === 'background' ? { recordFocus: false } : {})
+        })
+      }
+      return existing
+    }
     const file = isEditorTabContentType(contentType)
       ? state.openFiles.find((entry) => entry.id === fileId)
       : undefined

@@ -241,9 +241,12 @@ export function TaskFolderRepoCard({
                         type="button"
                         title={change.path}
                         data-current={isOpenFile ? 'true' : undefined}
-                        onClick={(event) =>
+                        onClick={(event) => {
+                          if (event.detail > 1) {
+                            return
+                          }
                           handleOpenDiff(entry, toSourceControlRowOpenEvent(event))
-                        }
+                        }}
                         onDoubleClick={(event) =>
                           handleOpenDiff(entry, toPermanentSourceControlRowOpenEvent(event))
                         }
