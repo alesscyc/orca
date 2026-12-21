@@ -17,10 +17,11 @@ import {
   toSourceControlRowOpenEvent
 } from '../listing/split-open'
 import { taskFolderMemberEntries } from './task-folder-member-entries'
+import { canPublishMember } from './task-folder-review-session'
 import { useSourceControlScope } from './worktree-scope'
 import { RepoGitGraphButton } from '../sync/repo-git-graph-button'
 
-const NO_BRANCH_ROW_KEYS: readonly string[] = []
+const NO_BRANCH_PATHS: ReadonlySet<string> = new Set()
 
 type TaskFolderRepoCardProps = {
   route: TaskFolderSourceControlRoute
@@ -86,12 +87,16 @@ export function TaskFolderRepoCard({
     () => taskFolderMemberEntries({ taskFolderRoot, repo }),
     [taskFolderRoot, repo]
   )
+  const flatEntriesByKey = useMemo(
+    () => new Map(entries.map((item) => [item.key, item])),
+    [entries]
+  )
   const { activeOpenRowKeys, handleOpenDiff } = useSourceControlRowOpening({
     isMac,
     activeWorktreeId: route.worktreeId,
     worktreePath: basePath,
-    visibleSelectionEntries: entries,
-    visibleBranchRowKeys: NO_BRANCH_ROW_KEYS,
+    flatEntriesByKey,
+    visibleBranchPaths: NO_BRANCH_PATHS,
     branchSummary: null,
     // Why: member paths sit outside the workspace checkout, so an added Markdown file opens as a diff, not for editing.
     addedMarkdownAsDiff: true
@@ -146,7 +151,7 @@ export function TaskFolderRepoCard({
           </span>
         ) : null}
 
-        {showIncludeToggle && !pushDisabled && (
+        {showIncludeToggle && canPublishMember(repo) && (
           <span className="opacity-0 transition-opacity group-hover/repo:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
             <Tooltip>
               <TooltipTrigger asChild>
@@ -154,7 +159,10 @@ export function TaskFolderRepoCard({
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  onClick={onPushAndPr}
+                  // aria-disabled keeps keyboard focus (and focus-within visibility) when an action starts.
+                  aria-disabled={pushDisabled}
+                  className="aria-disabled:cursor-not-allowed"
+                  onClick={pushDisabled ? undefined : onPushAndPr}
                   aria-label={t('sourceControl.multiRepo.pushPr', 'Push & PR')}
                 >
                   <GitPullRequest className="size-3" />

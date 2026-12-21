@@ -21,7 +21,8 @@ export function createGitHistoryApi(): Pick<PreloadApi['git'], 'history' | 'refs
       branchListOnly,
       skip,
       refs,
-      historyToken
+      historyToken,
+      wakeWslDistro
     }) => {
       const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
       return callRuntimeResult('git.history', {
@@ -32,7 +33,8 @@ export function createGitHistoryApi(): Pick<PreloadApi['git'], 'history' | 'refs
         branchListOnly,
         refs,
         historyToken,
-        skip
+        skip,
+        ...(wakeWslDistro ? { wakeWslDistro: true } : {})
       })
     },
     blame: async ({ worktreePath, filePath, knownHeadOid, rev }) => {

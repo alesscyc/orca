@@ -6,6 +6,7 @@ import { GIT_COMMIT_MESSAGE_GENERATION_METHODS } from './git-commit-message-gene
 import { GIT_BRANCH_METHODS } from './git-branch-methods'
 import { GIT_DIFF_METHODS } from './git-diff-methods'
 import { GIT_HISTORY_METHODS } from './git-history-methods'
+import { GIT_REMOTE_URL_METHODS } from './git-remote-url-methods'
 import { gitCommandsFor } from './git-member-scope'
 import {
   GitAbortOperation,
@@ -20,9 +21,9 @@ import {
   GitFilePath,
   GitResolveConflict,
   GitForkSync,
+  GitLocalBranches,
   GitPush,
   GitRebaseFromBase,
-  GitRemoteFileUrl,
   GitTargetedRemote,
   WorktreeSelector
 } from '../../../../../../shared/rpc-contract/source-control/git-params'
@@ -107,8 +108,9 @@ export const GIT_METHODS = [
     name: 'git.localBranches',
     permission: 'workspace',
     share: 'not-shared',
-    params: WorktreeSelector,
-    handler: async (params, { runtime }) => runtime.listRuntimeGitLocalBranches(params.worktree)
+    params: GitLocalBranches,
+    handler: async (params, { runtime }) =>
+      runtime.listRuntimeGitLocalBranches(params.worktree, params.wakeWslDistro === true)
   }),
   ...GIT_BRANCH_METHODS,
   ...GIT_DIFF_METHODS,
@@ -134,7 +136,11 @@ export const GIT_METHODS = [
     share: 'not-shared',
     params: GitForkSync,
     handler: async (params, { runtime }) =>
-      runtime.syncRuntimeGitForkDefaultBranch(params.worktree, params.expectedUpstream)
+      runtime.syncRuntimeGitForkDefaultBranch(
+        params.worktree,
+        params.expectedUpstream,
+        params.background
+      )
   }),
   defineMethod({
     name: 'git.pull',
@@ -240,12 +246,5 @@ export const GIT_METHODS = [
     handler: async (params, { runtime }) =>
       runtime.bulkDiscardRuntimeGitPaths(params.worktree, params.filePaths, params.stagedPaths)
   }),
-  defineMethod({
-    name: 'git.remoteFileUrl',
-    permission: 'workspace',
-    share: 'not-shared',
-    params: GitRemoteFileUrl,
-    handler: async ({ worktree, relativePath, line, endLine }, { runtime }) =>
-      runtime.getRuntimeGitRemoteFileUrl(worktree, relativePath, line, endLine)
-  })
+  ...GIT_REMOTE_URL_METHODS
 ]

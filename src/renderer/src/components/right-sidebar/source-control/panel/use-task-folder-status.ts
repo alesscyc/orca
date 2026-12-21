@@ -35,11 +35,14 @@ export function useTaskFolderStatus(
   const [snapshot, setSnapshot] = useState<MultiRepoWorkspaceStatusSnapshot | null>(null)
   const [failure, setFailure] = useState<TaskFolderStatusFailure | null>(null)
   const [refreshing, setRefreshing] = useState(false)
+  // Changes made while disabled (e.g. the panel's own commit or push) postdate the held snapshot.
+  const [stale, setStale] = useState(false)
   const refresh = useRef<(() => void) | null>(null)
   const loadStatus = useCallback(() => refresh.current?.(), [])
 
   useEffect(() => {
     if (!enabled) {
+      setStale(true)
       return
     }
     let disposed = false
@@ -67,6 +70,7 @@ export function useTaskFolderStatus(
         const next = await getTaskFolderStatus(route, { workspaceRoot: taskFolderRoot, members })
         if (!disposed) {
           setSnapshot(next)
+          setStale(false)
           setFailure(null)
         }
       } catch (error) {
@@ -177,5 +181,5 @@ export function useTaskFolderStatus(
 
   useMultiRepoStatusRefresh(route.worktreeId, loadStatus)
 
-  return { snapshot, failure, loadStatus, refreshing }
+  return { snapshot, stale, failure, loadStatus, refreshing }
 }

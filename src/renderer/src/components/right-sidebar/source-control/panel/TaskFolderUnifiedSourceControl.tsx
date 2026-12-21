@@ -63,7 +63,7 @@ export function TaskFolderUnifiedSourceControl({
     : 'all'
   const [diffRefresh, setDiffRefresh] = useState(0)
   const active = useSourceControlSectionActive()
-  const { snapshot, failure, loadStatus, refreshing } = useTaskFolderStatus(
+  const { snapshot, stale, failure, loadStatus, refreshing } = useTaskFolderStatus(
     route,
     taskFolderRoot,
     members,
@@ -83,7 +83,8 @@ export function TaskFolderUnifiedSourceControl({
     () => taskFolderReviewPlan(members, snapshot, { scope, excluded, omitted }, t),
     [members, snapshot, scope, excluded, omitted, t]
   )
-  const blocked = Boolean(running || failure || !snapshot || refreshing || legacy)
+  // A background refresh leaves the shown snapshot valid; only the panel's own actions make it stale.
+  const blocked = Boolean(running || failure || !snapshot || stale || legacy)
   const draft = drafts[scope]
   const message = draft?.message ?? ''
   const needsReview = Boolean(snapshot && message && draft.reviewed !== fingerprint)
@@ -387,7 +388,7 @@ export function TaskFolderUnifiedSourceControl({
                   }))
                 }
                 defaultExpanded={!batch || repo.changes.length > 0 || !!repo.error}
-                pushDisabled={blocked || !canPublishMember(repo)}
+                pushDisabled={blocked}
                 onDiffPending={onDiffPending}
                 onPushAndPr={() => void run('push', repo)}
                 diffRefresh={diffRefresh}
