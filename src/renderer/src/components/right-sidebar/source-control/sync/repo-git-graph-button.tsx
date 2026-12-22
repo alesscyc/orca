@@ -33,8 +33,8 @@ function useRepoGitGraphSupport(target: GitGraphTarget): [RepoGitGraphSupport, (
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let live = true
-    setProbe({ key, support: gitGraphSupport(target.worktreeId, target.member) })
-    void probeGitGraphSupport(target.worktreeId, target.member).then(
+    setProbe({ key, support: gitGraphSupport(target.worktreeId, undefined, target.member) })
+    void probeGitGraphSupport(target.worktreeId, undefined, target.member).then(
       (support) => live && setProbe({ key, support }),
       () => live && setProbe({ key, support: 'unreachable' })
     )
@@ -79,7 +79,7 @@ export function RepoGitGraphButton({
   const tooltip = repoError
     ? t('gitGraph.repoError', "Can't open the Git Graph while this repository has an error")
     : support === false
-      ? gitGraphUpdateMessage(target.worktreeId, t, target.member)
+      ? gitGraphUpdateMessage(target.worktreeId, t, undefined, target.member)
       : support === 'unreachable'
         ? t('gitGraph.hostUnreachable', "Couldn't reach this repository's host. Click to retry.")
         : t('gitGraph.title', 'Git Graph')
@@ -111,6 +111,7 @@ export function RepoGitGraphButton({
               target.worktreeId,
               () => resolveSourceControlSplitTargetGroupId(placementWorkspaceId, openEvent, isMac),
               placementWorkspaceId,
+              undefined,
               target.member
             )
               .catch((error: unknown) => {
