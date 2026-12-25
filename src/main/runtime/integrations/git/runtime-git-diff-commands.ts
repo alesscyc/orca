@@ -12,7 +12,6 @@ import type { GitDiffEncodingOptions } from '../../../../shared/git/diff/git-dif
 import { assertGitDiffWithinTransportBudget } from '../../../../shared/git/diff/git-diff-transport-budget'
 import { getBranchDiff } from '../../../git/source-control/comparisons/branch-diff'
 import type { GitAdmissionTier } from '../../../../shared/rpc-contract/source-control/git-admission-tier-params'
-import { normalizeRuntimeRelativePath } from '../../files/paths/runtime-relative-paths'
 import {
   localGitOptionsForTarget,
   normalizeRuntimeGitRelativePath,
@@ -37,8 +36,8 @@ export class RuntimeGitDiffCommands {
     wakeWslDistro = false
   ): Promise<GitDiffResult> {
     const target = await this.host.resolveRuntimeGitTarget(worktreeSelector)
-    const relativePath = normalizeRuntimeGitRelativePath(filePath)
-    const oldRelativePath = oldPath ? normalizeRuntimeGitRelativePath(oldPath) : undefined
+    const relativePath = normalizeRuntimeGitRelativePath(filePath, target)
+    const oldRelativePath = oldPath ? normalizeRuntimeGitRelativePath(oldPath, target) : undefined
     const diff = await readRuntimeGitUnlessWslStopped(
       target,
       () => {
@@ -107,8 +106,8 @@ export class RuntimeGitDiffCommands {
     wakeWslDistro = false
   ): Promise<GitDiffResult> {
     const target = await this.host.resolveRuntimeGitTarget(worktreeSelector)
-    const relativePath = normalizeRuntimeGitRelativePath(filePath)
-    const oldRelativePath = oldPath ? normalizeRuntimeGitRelativePath(oldPath) : undefined
+    const relativePath = normalizeRuntimeGitRelativePath(filePath, target)
+    const oldRelativePath = oldPath ? normalizeRuntimeGitRelativePath(oldPath, target) : undefined
     requireLocalRuntimeGitRoute(target)
     const diff = await readRuntimeGitUnlessWslStopped(
       target,
@@ -141,8 +140,10 @@ export class RuntimeGitDiffCommands {
     wakeWslDistro = false
   ): Promise<GitDiffResult> {
     const target = await this.host.resolveRuntimeGitTarget(worktreeSelector)
-    const relativePath = normalizeRuntimeRelativePath(args.filePath)
-    const oldRelativePath = args.oldPath ? normalizeRuntimeRelativePath(args.oldPath) : undefined
+    const relativePath = normalizeRuntimeGitRelativePath(args.filePath, target)
+    const oldRelativePath = args.oldPath
+      ? normalizeRuntimeGitRelativePath(args.oldPath, target)
+      : undefined
     const diff = await readRuntimeGitUnlessWslStopped(
       target,
       () =>
@@ -167,7 +168,7 @@ export class RuntimeGitDiffCommands {
     wakeWslDistro = false
   ): Promise<string | null> {
     const target = await this.host.resolveRuntimeGitTarget(worktreeSelector)
-    const normalizedRelativePath = normalizeRuntimeGitRelativePath(relativePath)
+    const normalizedRelativePath = normalizeRuntimeGitRelativePath(relativePath, target)
     return readRuntimeGitUnlessWslStopped(
       target,
       () =>
@@ -200,7 +201,7 @@ export class RuntimeGitDiffCommands {
     request: GitBlameReadOptions = {}
   ): Promise<GitBlameResult> {
     const target = await this.host.resolveRuntimeGitTarget(worktreeSelector)
-    const relativePath = normalizeRuntimeGitRelativePath(filePath)
+    const relativePath = normalizeRuntimeGitRelativePath(filePath, target)
     // Passive, as on desktop: blame follows the cursor, never a wake.
     return readRuntimeGitUnlessWslStopped(target, () =>
       requireRuntimeGitProvider(target).getBlame(target.worktree.path, relativePath, request)
