@@ -157,6 +157,7 @@ export function CombinedDiffSectionList({
                   worktreeId={file.worktreeId}
                   noteSource={file}
                   gitBlameTab={file}
+                  draftScope={file.id}
                   newModelLineEnding={newModelLineEnding}
                   loadSection={loadSection}
                   loadDeferredSection={loadDeferredSection}

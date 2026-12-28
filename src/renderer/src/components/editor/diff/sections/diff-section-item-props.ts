@@ -20,6 +20,8 @@ export type DiffSectionItemProps = {
   noteSource?: WorkspaceResource
   /** The combined diff tab whose status bar shows a focused section's blame; hosted reviews omit it. */
   gitBlameTab?: OpenFile
+  /** Names the tab or pull request, so a half-typed note returns only to its own diff. */
+  draftScope: string
   /** The combined diff tab's new-file line ending, read once for all its editable sections. */
   newModelLineEnding?: EditorLineEnding | null
   loadSection: (index: number) => void
@@ -40,7 +42,11 @@ export type DiffSectionItemProps = {
   addLineCommentLabel?: string
   addLineCommentPlaceholder?: string
   inlineComments?: readonly DecoratedDiffComment[]
-  getCommentableLineNumbers?: (section: DiffSection) => readonly number[] | undefined
+  /** `lineChanges` is the open editor's own diff, or null until it is computed. */
+  getCommentableLineNumbers?: (
+    section: DiffSection,
+    lineChanges: readonly monacoEditor.ILineChange[] | null
+  ) => readonly number[] | undefined
   setSectionHeights: Dispatch<SetStateAction<Record<number, number>>>
   setSections: Dispatch<SetStateAction<DiffSection[]>>
   modifiedEditorsRef: MutableRefObject<Map<number, monacoEditor.IStandaloneCodeEditor>>

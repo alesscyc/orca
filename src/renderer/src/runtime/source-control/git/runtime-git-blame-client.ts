@@ -38,7 +38,7 @@ export async function getRuntimeGitBlame(
     if (!(await runtimeEnvironmentSupportsCapability(target.environmentId, capability))) {
       return UNAVAILABLE
     }
-    return await callRuntimeRpc<GitBlameResult>(
+    return await callRuntimeRpc(
       target,
       'git.blame',
       {

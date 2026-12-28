@@ -49,6 +49,7 @@ export const DiffSectionItem = memo(function DiffSectionItem({
   worktreeId,
   noteSource = NO_RESOURCE_EVIDENCE,
   gitBlameTab,
+  draftScope,
   newModelLineEnding = null,
   loadSection,
   loadDeferredSection,
@@ -103,6 +104,11 @@ export const DiffSectionItem = memo(function DiffSectionItem({
   const diffEditorRef = useRef<monacoEditor.IStandaloneDiffEditor | null>(null)
   const [mountedDiffEditor, setMountedDiffEditor] =
     useState<monacoEditor.IStandaloneDiffEditor | null>(null)
+  const [lineChanges, setLineChanges] = useState<monacoEditor.ILineChange[] | null>(null)
+  const commentableLineNumbers = useMemo(
+    () => getCommentableLineNumbers?.(section, lineChanges),
+    [getCommentableLineNumbers, section, lineChanges]
+  )
   const lineNumberOptionsSubRef = useRef<{ dispose: () => void } | null>(null)
   const hasLineCommentAction = Boolean(worktreeId || onAddLineComment)
 
@@ -153,6 +159,7 @@ export const DiffSectionItem = memo(function DiffSectionItem({
   )
 
   useDiffCommentDecorator({
+    draftKey: `${draftScope}\0${section.key}`,
     imageUploadAddress,
     captureCreateComment: !onAddLineComment,
     commentOwner,
@@ -161,7 +168,7 @@ export const DiffSectionItem = memo(function DiffSectionItem({
     filePath: section.path,
     worktreeId: worktreeId ?? '',
     comments: inlineComments ?? (worktreeId ? diffComments : []),
-    commentableLineNumbers: getCommentableLineNumbers?.(section),
+    commentableLineNumbers,
     addButtonLabel: addLineCommentLabel,
     addNoteShortcutEnabled: hasLineCommentAction,
     onCreateComment: handleCreateComment,
@@ -234,6 +241,9 @@ export const DiffSectionItem = memo(function DiffSectionItem({
     }
     const markDiffLayoutReady = (): void => {
       diffLayoutReady = true
+      if (getCommentableLineNumbers) {
+        setLineChanges(editor.getLineChanges())
+      }
       requestHeightUpdate()
     }
     const contentSizeSub = modified.onDidContentSizeChange(() => {
@@ -264,6 +274,7 @@ export const DiffSectionItem = memo(function DiffSectionItem({
       }
       setModifiedEditor(null)
       setMountedDiffEditor(null)
+      setLineChanges(null)
       disposeDiffModels()
     })
 
