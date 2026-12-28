@@ -22,7 +22,11 @@ import { blameHoverMarkdown, formatLineBlameSummary } from './git-blame-presenta
 import { openFileIndex } from '@/store/slices/editor/tabs/workspace-editor-files'
 import { resolveGitBlameTarget, type GitBlameTarget } from './git-blame-target'
 
-type LoadedBlame = { blame: ReadyBlame; headLines: string[]; target: GitBlameTarget }
+type LoadedBlame = {
+  blame: ReadyBlame
+  headLines: ReturnType<typeof splitBlameLines>
+  target: GitBlameTarget
+}
 
 // The gap is part of the injected text, not a CSS margin, so the caret at the start of it stays
 // flush with the code. Non-breaking spaces never render as `renderWhitespace` dots.

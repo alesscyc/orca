@@ -23,7 +23,11 @@ import { resolveGitBlameTarget, type GitBlameTarget } from './git-blame-target'
 import type { DiffBlameSide, DiffBlameSideRevision } from './diff-blame-revisions'
 import type { DiffGitBlameSource } from './diff-git-blame-source'
 
-type LoadedBlame = { blame: ReadyBlame; headLines: string[]; target: GitBlameTarget }
+type LoadedBlame = {
+  blame: ReadyBlame
+  headLines: ReturnType<typeof splitBlameLines>
+  target: GitBlameTarget
+}
 
 type SideState = {
   editor: editor.ICodeEditor

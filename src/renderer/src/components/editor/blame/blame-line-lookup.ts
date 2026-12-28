@@ -3,12 +3,13 @@ import type { GitBlameResult } from '../../../../../shared/git/blame/git-blame-t
 import {
   commitIndexForHeadLine,
   mapBufferLinesToHead,
+  type splitBlameLines,
   UNCOMMITTED_LINE
 } from './blame-line-mapping'
 import type { LineBlame } from './git-blame-line-store'
 
 export type ReadyBlame = Extract<GitBlameResult, { kind: 'ready' }>
-export type BlameLines = { blame: ReadyBlame; headLines: string[] }
+export type BlameLines = { blame: ReadyBlame; headLines: ReturnType<typeof splitBlameLines> }
 export type BlameLineMapping = {
   model: editor.ITextModel
   versionId: number
